@@ -36,8 +36,8 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 
 ## Etapas
 
-- [ ] Definir a arquitetura e a distribuição base
-- [ ] Confirmar as formas de login permitidas por cada provedor de IA
+- [x] Definir a distribuição base e a forma de login
+- [ ] Confirmar com a Anthropic as condições para instalar o Claude Code
 - [ ] Gerar a primeira ISO que inicializa em máquina virtual
 - [ ] Rede e login na primeira tela
 - [ ] Diagnóstico somente leitura
@@ -45,7 +45,7 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 - [ ] Testes em computadores reais, com Secure Boot
 - [ ] Primeira versão pública
 
-As decisões em aberto estão em [docs/arquitetura.md](docs/arquitetura.md).
+A arquitetura e as decisões em aberto estão em [docs/arquitetura.md](docs/arquitetura.md).
 
 ## Como participar
 

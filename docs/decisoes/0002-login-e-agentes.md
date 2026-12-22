@@ -1,0 +1,58 @@
+# 0002: login pelas ferramentas oficiais de cada IA
+
+- **Data:** 22/12/2026
+- **Situação:** aceita, com uma confirmação pendente da Anthropic
+
+> Este documento é uma leitura técnica das regras públicas, não um parecer jurídico.
+
+## O que cada provedor permite
+
+| Provedor | Conta por assinatura | Chave de API |
+|---|---|---|
+| **Claude** | Só pelo Claude Code oficial, sem modificações, com a própria pessoa fazendo login. Outros aplicativos não podem oferecer login do Claude.ai nem intermediar credenciais. | Permitida |
+| **ChatGPT** | Pelo Codex CLI, inclusive com código digitado em outro aparelho (beta, precisa ser ativado na conta). Há também um programa em prévia para aplicativos de código aberto. | Permitida |
+| **Gemini** | Pelo Antigravity CLI oficial, sem modificações. Os termos permitem esse uso e proíbem levar as credenciais para outro software. O antigo Gemini CLI deixou de atender contas pessoais em 18/06/2026. | Permitida |
+
+## Decisão
+
+1. O LinIA **não terá tela própria de login**. Ele abre a ferramenta oficial do provedor, e a pessoa entra por ela.
+2. O LinIA não lê, copia, guarda nem transmite credenciais dos provedores.
+3. As ferramentas oficiais são usadas sem modificações e com todas as formas de login disponíveis.
+4. A primeira versão terá **Claude Code, Codex CLI e Antigravity CLI** (Gemini).
+5. As ferramentas são baixadas do fornecedor oficial quando a pessoa escolhe a IA, em vez de irem dentro da ISO.
+6. As ações de reparo são oferecidas por um serviço próprio do LinIA, via MCP, protocolo aceito pelas três ferramentas.
+
+## Motivos
+
+- O Claude Code não é software livre: seu uso segue os termos comerciais da Anthropic. O Codex CLI usa a licença Apache 2.0. O Antigravity CLI segue os termos do Google, e não encontramos uma licença de redistribuição.
+- Um único serviço de reparo atende às três IAs, e as regras de segurança ficam em um só lugar.
+- Baixar na hora entrega a versão atual e mantém a ISO menor.
+
+## Consequências
+
+- O login precisa de um navegador no próprio pendrive ou de outro aparelho.
+- O uso depende de internet.
+- O Antigravity guarda o login no chaveiro do sistema, então a ISO precisa ter um serviço de chaveiro ativo.
+- Pelos termos, o Google pode coletar e usar as interações no Antigravity, com opção de desativar. O LinIA deve avisar a pessoa antes do login.
+- Contas pessoais do Antigravity são para maiores de 18 anos e países atendidos.
+- Os nomes e logotipos dos provedores não podem sugerir parceria.
+- As credenciais ficam na memória e somem ao desligar, porque o sistema não grava no pendrive por padrão.
+
+## Pendências
+
+- [ ] Perguntar à Anthropic se um pendrive gratuito e de código aberto que instala o Claude Code conta como "pré-instalação em produto", caso que exige aceitar os termos comerciais.
+- [ ] Testar o login das três ferramentas no sistema ao vivo.
+- [ ] Avaliar o programa da OpenAI para aplicativos de código aberto.
+- [ ] Confirmar se o Antigravity CLI funciona no Debian 13 e sem chaveiro.
+
+## Fontes
+
+- [Claude Code: termos e conformidade](https://code.claude.com/docs/en/legal-and-compliance)
+- [Claude Code: autenticação](https://code.claude.com/docs/en/authentication)
+- [Codex: autenticação](https://learn.chatgpt.com/docs/auth)
+- [Codex CLI: repositório e licença](https://github.com/openai/codex)
+- [OpenAI: uso do plano ChatGPT em apps abertos](https://developers.openai.com/siwc/token-sharing-open-source)
+- [Antigravity: termos](https://antigravity.google/terms)
+- [Antigravity: instalação e login](https://antigravity.google/docs/install)
+- [Antigravity: MCP](https://antigravity.google/docs/mcp)
+- [Gemini CLI: aviso de encerramento para contas pessoais](https://x.com/geminicli/status/2067702889837953512)
