@@ -41,14 +41,14 @@ case "$MODO" in
     *) echo "Modo inválido: $MODO" >&2; exit 1 ;;
 esac
 
-# A tela inicial tem fundo azul. O último ponto da imagem fica azul somente
-# quando ela aparece, e não durante o carregador ou as mensagens do boot.
+# O último ponto da imagem fica no rodapé da interface, que tem uma cor própria.
+# Ela não aparece durante o carregador nem nas mensagens do boot.
 esperar_tela() {
     sleep 15
     while [ "$SECONDS" -lt "$LIMITE" ]; do
         echo "screendump $TELA-boot.ppm"
         sleep 2
-        if [ "$(tail -c 3 "$TELA-boot.ppm" 2>/dev/null | od -An -t x1 | tr -d " ")" = "0000aa" ]; then
+        if [ "$(tail -c 3 "$TELA-boot.ppm" 2>/dev/null | od -An -t x1 | tr -d " ")" = "07485e" ]; then
             echo "$SECONDS" > "$TELA-tempo.txt"
             sleep 3
             break
@@ -61,12 +61,14 @@ rm -f "$TELA"-*
 SECONDS=0
 {
     esperar_tela
-    # Abre a lista de discos: segunda opção do menu.
-    echo "sendkey down"
-    sleep 1
+    # Aceita o primeiro idioma e espera a tela de rede.
     echo "sendkey ret"
-    sleep 3
-    echo "screendump $TELA-discos.png -f png"
+    sleep 12
+    echo "screendump $TELA-rede.png -f png"
+    # Com o cabo conectado, continua para a escolha da IA.
+    echo "sendkey ret"
+    sleep 4
+    echo "screendump $TELA-ia.png -f png"
     sleep 1
     echo "quit"
 } | qemu-system-x86_64 "${ARGS[@]}" > "$SAIDA/qemu-$MODO.log" 2>&1

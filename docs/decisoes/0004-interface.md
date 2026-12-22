@@ -1,13 +1,28 @@
 # 0004: interface gráfica em tela cheia
 
 - **Data:** 22/12/2026
-- **Situação:** direção aceita, visual em avaliação
+- **Situação:** aceita, visual aprovado
 
 ## Decisão
 
 O LinIA terá uma interface gráfica própria, em tela cheia, sem área de trabalho nem terminal à vista. O protótipo está em [`interface/index.html`](../../interface/index.html) e abre em qualquer navegador.
 
-A interface será uma página local, exibida por um navegador em modo quiosque sobre o `cage`. A tela de texto atual fica como reserva para PCs em que o vídeo falhar.
+A interface é uma página local, exibida pelo Firefox ESR em modo quiosque sobre o `cage`. A tela de texto fica como reserva para PCs em que o vídeo falhar.
+
+## Navegador
+
+Comparação do download adicional, com as dependências, no Debian 13:
+
+| Navegador | Download | Observação |
+|---|---|---|
+| Cog (WebKit) | 145 MB | Embutido; o Google bloqueia login em navegadores desse tipo |
+| **Firefox ESR** | 163 MB | Navegador completo, com atualizações de segurança do Debian |
+| Epiphany | 168 MB | Navegador completo, com mais dependências |
+| Chromium | 211 MB | Navegador completo, maior |
+
+## Serviço local
+
+A página conversa com um serviço em `127.0.0.1`, que cuida de rede, idioma, energia e da ligação com a IA e o reparo. Ele roda como usuário comum e recusa pedidos de outros sites abertos no navegador. O serviço de reparo, com privilégios, é separado deste ([decisão 0006](0006-diagnostico-e-reparo.md)).
 
 ## Fluxo
 
@@ -29,6 +44,6 @@ A interface será uma página local, exibida por um navegador em modo quiosque s
 
 ## Pendências
 
-- [ ] Escolher o navegador, comparando tamanho e memória.
-- [ ] Definir como exibir o login oficial dentro da tela.
 - [ ] Testar com placas de vídeo antigas.
+- [ ] Testar Wi-Fi em um computador real.
+- [ ] Atender redes de empresa (802.1X) e redes com página de login.

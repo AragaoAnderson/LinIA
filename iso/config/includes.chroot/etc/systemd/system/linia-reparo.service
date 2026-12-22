@@ -1,0 +1,13 @@
+[Unit]
+Description=Diagnóstico e reparo do LinIA
+After=live-config.service
+
+[Service]
+ExecStart=/usr/local/lib/linia/reparo.py
+Restart=on-failure
+RuntimeDirectory=linia-reparo
+PrivateMounts=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target

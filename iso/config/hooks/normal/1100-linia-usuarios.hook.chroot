@@ -1,0 +1,7 @@
+#!/bin/sh
+# Usuário da IA: sem grupos, sem senha e sem acesso aos discos ou à tela.
+set -e
+
+useradd --system --create-home --home-dir /var/lib/linia-ia --shell /usr/sbin/nologin linia-ia
+chmod 700 /var/lib/linia-ia
+systemctl enable linia-reparo.service linia-agente.service

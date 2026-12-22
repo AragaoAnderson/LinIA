@@ -33,11 +33,17 @@ if [ -d config ]; then
     rm -rf auto config
 fi
 cp -r "$RAIZ/iso/auto" "$RAIZ/iso/config" .
-chmod 755 auto/config config/hooks/normal/*.hook.* config/includes.chroot/usr/local/bin/*
-chmod 644 config/includes.chroot/etc/profile.d/*
+# Permissões fixas: em uma pasta do Windows, tudo aparece liberado para escrita.
+find auto config -type d -exec chmod 755 {} +
+find auto config -type f -exec chmod 644 {} +
+chmod 755 auto/config config/hooks/normal/*.hook.* config/includes.chroot/usr/local/bin/* \
+    config/includes.chroot/usr/local/lib/linia/{servico,reparo,agente,mcp}.py \
+    config/includes.chroot/usr/local/lib/linia/agente.sh config/includes.chroot/usr/local/lib/linia/abrir/*
 echo "$VERSAO" > config/includes.chroot/etc/linia-versao
+install -D -m 644 "$RAIZ/interface/index.html" config/includes.chroot/usr/local/share/linia/index.html
 
-lb config
+# NIVEL=3 gera mais rápido, com uma ISO um pouco maior. Útil para testes.
+lb config --chroot-squashfs-compression-level "${NIVEL:-15}"
 lb build
 
 mkdir -p "$RAIZ/dist"

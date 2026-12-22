@@ -19,5 +19,7 @@ O LinIA terá vários idiomas, escolhidos na primeira tela. Os iniciais são **p
 ## Pendências
 
 - [ ] Revisar o inglês e o espanhol do protótipo com pessoas fluentes.
-- [ ] Incluir os três idiomas e teclados na ISO, que hoje só tem português.
+- [x] Incluir os três idiomas e teclados na interface da ISO.
+- [ ] Traduzir a tela de texto de reserva, hoje só em português.
+- [ ] Permitir escolher outro teclado, como o latino-americano.
 - [ ] Incluir fontes para idiomas com outros alfabetos, quando houver tradução.

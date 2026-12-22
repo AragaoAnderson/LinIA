@@ -1,0 +1,42 @@
+#!/bin/bash
+# Abre a interface gráfica do LinIA em tela cheia. Se o vídeo falhar duas
+# vezes seguidas, mostra a tela de texto.
+
+PASTA="${XDG_RUNTIME_DIR:?}/linia"
+PERFIL="$PASTA/firefox"
+ENDERECO="http://127.0.0.1:8377/"
+export MOZ_ENABLE_WAYLAND=1
+mkdir -p "$PASTA" && chmod 700 "$PASTA"
+
+/usr/local/lib/linia/servico.py &
+SERVICO=$!
+trap 'kill "$SERVICO" 2>/dev/null' EXIT
+
+for _ in $(seq 50); do
+    curl -s -o /dev/null "$ENDERECO" && break
+    sleep 0.2
+done
+
+# Desenha pelo processador: funciona mesmo com placa de vídeo sem suporte.
+export WLR_RENDERER=pixman
+
+falhas=0
+while [ "$falhas" -lt 2 ]; do
+    rm -rf "$PERFIL"
+    mkdir -p "$PERFIL"
+    rm -f "$PASTA/reabrir"
+    XKB_DEFAULT_LAYOUT=$(cat "$PASTA/teclado" 2>/dev/null || echo br)
+    export XKB_DEFAULT_LAYOUT
+
+    inicio=$SECONDS
+    cage -s -- firefox-esr --kiosk --no-remote --profile "$PERFIL" "$ENDERECO" \
+        > "$PASTA/tela.log" 2>&1
+
+    if [ -e "$PASTA/reabrir" ] || [ $((SECONDS - inicio)) -ge 30 ]; then
+        falhas=0
+    else
+        falhas=$((falhas + 1))
+    fi
+done
+
+exec /usr/local/bin/linia-inicio

@@ -1,6 +1,6 @@
 # Arquitetura
 
-Este documento registra o que já foi definido e o que ainda precisa ser decidido. Por enquanto, só a ISO mínima de teste está em desenvolvimento.
+Este documento registra o que já foi definido e o que ainda precisa ser decidido. A ISO de teste já tem a interface, o login nas IAs, o diagnóstico e os primeiros reparos.
 
 ## Definido
 
@@ -24,27 +24,25 @@ A pessoa faz só três coisas: conecta à internet, entra na IA e pede para corr
    - causa provável do problema.
 5. A IA apresenta **um único plano**, em linguagem simples: o que encontrou, o que vai fazer e qual é o risco.
 6. A pessoa escolhe **Corrigir** ou **Não corrigir**. Se não corrigir, nada é alterado. Se corrigir, o LinIA faz o backup possível, executa o plano inteiro e confere o resultado.
-7. Se algo sair do plano ou falhar, o LinIA para, desfaz o que for possível e propõe um novo plano.
+7. Se algo falhar, o LinIA para e oferece uma nova análise. Desfazer sozinho o que já foi feito ainda não está pronto.
 
-A pessoa só responde ao que não dá para descobrir sozinho. Segredos, como a chave do BitLocker, são pedidos em uma tela do LinIA e não chegam à IA.
+A pessoa só responde ao que não dá para descobrir sozinho. No futuro, segredos como a chave do BitLocker serão pedidos em uma tela do LinIA e não chegarão à IA.
 
-## Modelo de permissões proposto
+## Modelo de permissões
 
-A ideia é separar a IA do acesso direto aos discos:
+A IA fica separada do acesso direto aos discos ([decisão 0006](decisoes/0006-diagnostico-e-reparo.md)):
 
-1. A IA roda como usuário comum, sem privilégios de administrador.
+1. A IA roda com um usuário só dela, sem privilégios de administrador.
 2. Um serviço separado, com privilégios, oferece ações conhecidas via MCP, como listar discos ou reparar a inicialização.
 3. Ações de leitura são executadas diretamente.
-4. Ações que alteram algo só são executadas se fizerem parte do plano confirmado em uma tela do LinIA, fora do controle da IA.
+4. Ações que alteram algo vêm de uma lista fixa e só são executadas se fizerem parte do plano confirmado em uma tela do LinIA, fora do controle da IA.
 5. O serviço registra cada ação e faz backup quando possível.
 
 ## Em aberto
 
 | Tema | Pergunta | O que pesa na decisão |
 |---|---|---|
-| Interface | Qual navegador usar no modo quiosque? ([decisão 0004](decisoes/0004-interface.md)) | Tamanho, memória e placas de vídeo problemáticas |
-| Aprovação | Como garantir que só a pessoa consiga aprovar? | A IA não pode clicar nem responder no lugar dela |
-| Reparos | Quais problemas a primeira versão resolve? | Frequência do problema e risco de perda de dados |
+| Reparos | Quais problemas atender depois dos primeiros? | Frequência do problema e risco de perda de dados |
 | BitLocker | Como lidar com discos criptografados? | A chave de recuperação não deve ser enviada à IA |
 | pfSense | Módulo ZFS ou mini FreeBSD em máquina virtual? | Secure Boot, licença, tamanho e suporte a UFS |
 | Uso sem internet | Incluir um modelo local? | Tamanho da ISO e memória dos PCs mais antigos |

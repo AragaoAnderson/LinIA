@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tela inicial do LinIA. Roda como usuário comum e não altera nenhum disco.
+# Tela de texto do LinIA, usada quando a interface gráfica não abre. Roda como usuário comum e não altera nenhum disco.
 
 VERSAO=$(cat /etc/linia-versao 2>/dev/null || echo "desconhecida")
 TITULO="LinIA $VERSAO"

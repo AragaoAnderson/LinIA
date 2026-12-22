@@ -17,7 +17,26 @@ console-setup
 keyboard-configuration
 tzdata
 
-# Tela inicial em modo texto
+# Interface gráfica em modo quiosque
+cage
+firefox-esr
+fonts-inter
+python3
+procps
+
+# Diagnóstico e reparo
+smartmontools
+e2fsprogs
+ntfs-3g
+dosfstools
+efibootmgr
+
+# Exigidos pelas ferramentas de IA
+gnome-keyring
+unzip
+git
+
+# Tela de texto, usada se o vídeo falhar
 whiptail
 
 # Rede

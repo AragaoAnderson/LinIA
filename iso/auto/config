@@ -2,7 +2,7 @@
 # Configuração do live-build. Executada por scripts/gerar-iso.sh.
 set -e
 
-# A IA vai rodar como o usuário "linia", que não pode virar administrador.
+# A interface roda como "linia" e a IA como "linia-ia". Nenhum vira administrador.
 # Por isso os componentes "sudo" e "policykit" do live-config ficam desligados.
 # Idioma, fuso e teclado já vêm prontos na imagem (hook 1000-linia-idioma).
 lb config noauto \

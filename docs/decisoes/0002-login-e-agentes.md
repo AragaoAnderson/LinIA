@@ -46,9 +46,9 @@
 
 - [ ] Perguntar à Anthropic se um pendrive gratuito e de código aberto que instala o Claude Code conta como "pré-instalação em produto", caso que exige aceitar os termos comerciais.
 - [ ] Confirmar com o OpenCode se o uso sem conta em um pendrive público respeita os termos, que restringem uso em nome de terceiros e processos sem login.
-- [ ] Testar o login das quatro ferramentas no sistema ao vivo.
+- [ ] Testar o login completo de Claude, ChatGPT e Gemini no sistema ao vivo. As três ferramentas já abrem a página oficial no Debian 13, mas ninguém entrou em uma conta ainda.
 - [ ] Avaliar o programa da OpenAI para aplicativos de código aberto.
-- [ ] Confirmar se o Antigravity CLI funciona no Debian 13 e sem chaveiro.
+- [ ] Confirmar se o Antigravity CLI guarda o login no chaveiro em memória do LinIA.
 
 ## Fontes
 

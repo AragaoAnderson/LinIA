@@ -3,9 +3,9 @@
 **Um pendrive Linux que liga direto numa IA para consertar computadores com problema.**
 
 > [!WARNING]
-> O projeto está no começo. Ainda não existe ISO para baixar, e o que está descrito abaixo é o objetivo, não o estado atual.
+> O projeto está em testes. Ainda não existe ISO para baixar, só para gerar. O reparo foi testado apenas em máquina virtual, e o diagnóstico com uma IA real ainda não foi confirmado. Não use em um computador com dados importantes sem cópia.
 
-*English: LinIA is a planned bootable Linux rescue system that opens straight into an AI assistant to diagnose and repair Windows, Linux and pfSense machines. Available languages will start with Brazilian Portuguese, English and Spanish. Nothing to download yet.*
+*English: LinIA is a planned bootable Linux rescue system that opens straight into an AI assistant to diagnose and repair Windows, Linux and pfSense machines. Available languages will start with Brazilian Portuguese, English and Spanish. It is in early testing, with nothing to download yet.*
 
 ## A ideia
 
@@ -40,13 +40,14 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 - [x] Definir a distribuição base e a forma de login
 - [ ] Confirmar com a Anthropic as condições para instalar o Claude Code
 - [x] Gerar a primeira ISO que inicializa em máquina virtual, com Secure Boot
-- [ ] Interface gráfica, rede e login na IA
-- [ ] Diagnóstico somente leitura
-- [ ] Reparos com aprovação e backup
+- [x] Interface gráfica e rede
+- [x] Serviço de diagnóstico somente leitura e primeiros reparos com aprovação, testados em máquina virtual
+- [ ] Confirmar o login e o diagnóstico com cada IA
+- [ ] Ampliar os reparos de Windows e atender pfSense
 - [ ] Testes em computadores reais, com Secure Boot
 - [ ] Primeira versão pública
 
-A arquitetura e as decisões em aberto estão em [docs/arquitetura.md](docs/arquitetura.md).
+A arquitetura e as decisões em aberto estão em [docs/arquitetura.md](docs/arquitetura.md). O que o LinIA já consegue reparar está na [decisão 0006](docs/decisoes/0006-diagnostico-e-reparo.md).
 
 Para gerar a ISO de teste, veja [docs/gerar-iso.md](docs/gerar-iso.md). O protótipo da interface está em [interface/index.html](interface/index.html).
 

@@ -1,0 +1,21 @@
+[Unit]
+Description=Ferramentas de IA do LinIA
+After=live-config.service linia-reparo.service
+
+[Service]
+User=linia-ia
+ExecStart=/usr/bin/dbus-run-session -- /usr/local/lib/linia/agente.sh
+Restart=on-failure
+RuntimeDirectory=linia-agente
+Environment=XDG_RUNTIME_DIR=/run/linia-agente
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/linia-ia
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=multi-user.target

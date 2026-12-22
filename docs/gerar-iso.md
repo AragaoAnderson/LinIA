@@ -1,6 +1,6 @@
 # Como gerar e testar a ISO
 
-A ISO atual é uma versão mínima de teste. Ela inicializa, abre a tela inicial, conecta à internet e mostra os discos. Ainda não tem IA nem faz reparos.
+A ISO atual é uma versão de teste. Ela abre a interface em três idiomas, conecta à internet, instala a IA escolhida e faz os primeiros reparos. **Não use em um computador com dados importantes sem cópia.**
 
 ## O que é preciso
 
@@ -9,7 +9,7 @@ A ISO atual é uma versão mínima de teste. Ela inicializa, abre a tela inicial
 - Cerca de 10 GB livres.
 
 ```sh
-apt install live-build qemu-system-x86 ovmf e2fsprogs
+apt install live-build qemu-system-x86 ovmf e2fsprogs debootstrap fdisk xorriso
 ```
 
 ## Gerar
@@ -17,6 +17,8 @@ apt install live-build qemu-system-x86 ovmf e2fsprogs
 ```sh
 scripts/gerar-iso.sh
 ```
+
+Para testar mais rápido, use `NIVEL=3 scripts/gerar-iso.sh`. A ISO fica um pouco maior.
 
 O resultado fica em `dist/`, junto com o arquivo de verificação SHA-256. A versão vem do arquivo `VERSAO`.
 
@@ -32,15 +34,37 @@ scripts/testar-iso.sh bios dist/linia-*.iso /tmp/teste-linia
 O teste liga a ISO como um pendrive e:
 
 - no modo `uefi`, usa as chaves da Microsoft com o Secure Boot ligado;
-- salva imagens da tela inicial e da lista de discos, para conferência visual;
+- espera a interface gráfica abrir e passa pelas telas de idioma, rede e escolha da IA;
+- salva imagens de cada tela, para conferência visual;
 - falha se o disco interno da máquina virtual tiver mudado.
+
+## Testar um reparo
+
+```sh
+testes/criar-disco-linux.sh /tmp/linux.img
+testes/testar-reparo.sh dist/linia-*.iso /tmp/linux.img /tmp/teste-reparo
+```
+
+O primeiro comando cria um Debian que não inicia. O segundo liga a ISO, faz o papel da IA e o da pessoa, conserta o disco e depois liga o próprio disco para confirmar que o Linux voltou. Também confere as permissões e a restauração do boot do Windows em um disco simulado. Nenhuma IA é usada nesse teste.
+
+## Testar só a interface
+
+Abra `interface/index.html` no navegador. Aberta como arquivo, ela funciona como demonstração, com dados de exemplo.
+
+Os testes dos serviços não precisam de Debian nem de root:
+
+```sh
+python3 -m unittest discover testes
+```
 
 ## Organização
 
 | Caminho | Conteúdo |
 |---|---|
+| `interface/` | Página da interface, copiada para a ISO |
 | `iso/auto/config` | Opções do `live-build` |
 | `iso/config/package-lists/` | Pacotes instalados |
 | `iso/config/includes.chroot/` | Arquivos copiados para o sistema |
 | `iso/config/hooks/` | Ajustes feitos durante a geração |
 | `scripts/` | Geração e teste |
+| `testes/` | Testes dos serviços e do reparo |
