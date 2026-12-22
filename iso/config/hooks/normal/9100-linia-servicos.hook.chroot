@@ -1,0 +1,15 @@
+#!/bin/sh
+# Desliga tarefas agendadas que não fazem sentido em um pendrive de resgate.
+# fstrim e e2scrub poderiam agir nos discos do computador analisado.
+set -e
+
+systemctl mask \
+    fstrim.timer \
+    e2scrub_all.timer \
+    e2scrub_reap.service \
+    apt-daily.timer \
+    apt-daily-upgrade.timer \
+    dpkg-db-backup.timer
+
+# Indica que os caches do sistema já estão atualizados.
+touch /etc/.updated /var/.updated

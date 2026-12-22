@@ -1,0 +1,51 @@
+#!/bin/bash
+# Tela inicial do LinIA. Roda como usuário comum e não altera nenhum disco.
+
+VERSAO=$(cat /etc/linia-versao 2>/dev/null || echo "desconhecida")
+TITULO="LinIA $VERSAO"
+
+estado_secure_boot() {
+    local variavel=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+    if [ ! -d /sys/firmware/efi ]; then
+        echo "não disponível (BIOS antiga)"
+    elif [ ! -r "$variavel" ]; then
+        echo "não foi possível verificar"
+    elif [ "$(od -An -t u1 -j 4 -N 1 "$variavel" | tr -d ' ')" = "1" ]; then
+        echo "ligado"
+    else
+        echo "desligado"
+    fi
+}
+
+estado_internet() {
+    case "$(nmcli -t networking connectivity check 2>/dev/null)" in
+        full) echo "conectado" ;;
+        portal) echo "a rede pede login em uma página" ;;
+        limited) echo "rede conectada, mas sem internet" ;;
+        *) echo "desconectado" ;;
+    esac
+}
+
+mostrar_discos() {
+    whiptail --title "Discos encontrados" --scrolltext --msgbox \
+        "$(lsblk -e 7,11 -o NAME,SIZE,TYPE,FSTYPE,LABEL,MODEL 2>&1)" 20 76
+}
+
+while true; do
+    escolha=$(whiptail --title "$TITULO" --nocancel --menu \
+        "Internet: $(estado_internet)\nSecure Boot: $(estado_secure_boot)\n\nEsta é uma versão de teste. A conexão com a IA ainda não está disponível." \
+        19 76 5 \
+        "rede" "Conectar à internet" \
+        "discos" "Ver os discos deste computador" \
+        "atualizar" "Atualizar esta tela" \
+        "reiniciar" "Reiniciar o computador" \
+        "desligar" "Desligar o computador" \
+        3>&1 1>&2 2>&3) || { sleep 1; continue; }
+
+    case "$escolha" in
+        rede) nmtui connect ;;
+        discos) mostrar_discos ;;
+        reiniciar) systemctl reboot ;;
+        desligar) systemctl poweroff ;;
+    esac
+done

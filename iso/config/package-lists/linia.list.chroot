@@ -1,0 +1,35 @@
+# Sistema ao vivo
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+dbus
+dbus-user-session
+polkitd
+user-setup
+
+# Compressão do initramfs
+zstd
+
+# Idioma e teclado
+locales
+console-setup
+keyboard-configuration
+tzdata
+
+# Tela inicial em modo texto
+whiptail
+
+# Rede
+network-manager
+wpasupplicant
+wireless-regdb
+ca-certificates
+curl
+
+# Firmware de Wi-Fi
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-mediatek

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Configuração do live-build. Executada por scripts/gerar-iso.sh.
+set -e
+
+# A IA vai rodar como o usuário "linia", que não pode virar administrador.
+# Por isso os componentes "sudo" e "policykit" do live-config ficam desligados.
+# Idioma, fuso e teclado já vêm prontos na imagem (hook 1000-linia-idioma).
+lb config noauto \
+    --mode debian \
+    --distribution trixie \
+    --architectures amd64 \
+    --archive-areas "main non-free-firmware" \
+    --security true \
+    --updates true \
+    --apt-recommends false \
+    --apt-indices false \
+    --firmware-chroot false \
+    --debian-installer none \
+    --memtest none \
+    --binary-images iso-hybrid \
+    --chroot-squashfs-compression-type zstd \
+    --bootloaders "syslinux grub-efi" \
+    --uefi-secure-boot enable \
+    --iso-application "LinIA" \
+    --iso-volume "LINIA" \
+    --image-name linia \
+    --bootappend-live "boot=live components username=linia hostname=linia live-config.nocomponents=sudo,policykit,locales,tzdata,keyboard-configuration" \
+    "$@"

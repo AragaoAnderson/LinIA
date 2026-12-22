@@ -1,0 +1,17 @@
+#!/bin/sh
+# Deixa idioma, teclado e fuso prontos na imagem, para não atrasar cada boot.
+set -e
+
+echo "pt_BR.UTF-8 UTF-8" > /etc/locale.gen
+locale-gen
+echo "LANG=pt_BR.UTF-8" > /etc/default/locale
+
+sed -i \
+    -e 's/^XKBMODEL=.*/XKBMODEL="abnt2"/' \
+    -e 's/^XKBLAYOUT=.*/XKBLAYOUT="br"/' \
+    -e 's/^XKBVARIANT=.*/XKBVARIANT=""/' \
+    /etc/default/keyboard
+setupcon --save-only || true
+
+echo "America/Sao_Paulo" > /etc/timezone
+ln -sf /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
