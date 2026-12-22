@@ -1,0 +1,10 @@
+# O sistema roda em Linux: textos sempre com LF, mesmo quando editados no Windows
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

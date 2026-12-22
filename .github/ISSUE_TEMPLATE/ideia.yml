@@ -1,0 +1,14 @@
+name: Sugerir uma ideia
+description: Um recurso novo ou um tipo de defeito que o LinIA deveria resolver
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: necessidade
+    attributes:
+      label: Qual problema isso resolve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Como você imagina que funcione?

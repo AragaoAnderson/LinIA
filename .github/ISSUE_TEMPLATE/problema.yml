@@ -1,0 +1,29 @@
+name: Relatar um problema
+description: Algo no LinIA não funcionou como deveria
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Não inclua senhas, chaves de API, chaves do BitLocker nem dados pessoais."
+  - type: textarea
+    id: ocorrido
+    attributes:
+      label: O que aconteceu?
+      description: Conte também o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como reproduzir
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do LinIA
+  - type: input
+    id: computador
+    attributes:
+      label: Computador e sistema instalado
+      placeholder: "Ex.: Dell Inspiron 15, Windows 11"

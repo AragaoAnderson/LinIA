@@ -1,0 +1,38 @@
+# Imagens e artefatos gerados
+*.iso
+*.img
+*.qcow2
+*.squashfs
+*.vdi
+*.vhdx
+*.vmdk
+/build/
+/cache/
+/dist/
+/out/
+/work/
+
+# Credenciais: nunca publicar
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+.credentials.json
+credentials.json
+secrets/
+
+# Registros e temporários
+*.log
+*.tmp
+
+# Configurações locais
+.claude/settings.local.json
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
