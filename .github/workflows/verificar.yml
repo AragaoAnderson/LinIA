@@ -16,4 +16,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Verificar scripts de shell
-        run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
+        run: |
+          {
+            git ls-files -z '*.sh'
+            git grep -lzE '^#!/bin/(ba)?sh'
+          } | sort -zu | xargs -0 -r shellcheck
