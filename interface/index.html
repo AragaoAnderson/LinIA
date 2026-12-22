@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>LinIA protótipo</title>
+<style>
+:root{color-scheme:light;--mar:#0b6a86;--fundo:#07485e;--ceu:#bfe6ee;--boia:#ff5b2e;--boia2:#d8421a;--tinta:#0c2a35;--suave:#4b6670;--linha:#d5e1e5;--claro:#eef6f8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,42%) minmax(0,1fr);background:#fff;color:var(--tinta);font:18px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+h1{font-size:clamp(30px,3.4vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;font-weight:750;text-wrap:balance}
+h1:focus{outline:0}
+p{margin:0 0 16px;max-width:60ch}
+.suave{color:var(--suave)}
+#cena{background:var(--ceu);overflow:hidden;position:relative}
+#cena svg{width:100%;height:100%;display:block}
+#marca{position:absolute;left:32px;top:26px;font-size:28px;font-weight:800;letter-spacing:-.03em}
+main{overflow:auto;display:grid}
+section{margin:auto 0;padding:32px clamp(24px,5vw,80px);max-width:860px;width:100%}
+button,textarea{font:inherit;color:inherit}
+button{min-height:52px;border-radius:12px;border:2px solid var(--linha);background:#fff;padding:12px 22px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--mar);background:var(--claro)}
+:focus-visible{outline:4px solid var(--boia);outline-offset:3px}
+.forte{background:var(--mar);border-color:var(--mar);color:#fff}
+.forte:hover{background:var(--fundo);border-color:var(--fundo)}
+.acoes{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;padding-block:12px;position:sticky;bottom:0;background:#fff}
+.grande{font-size:20px;min-height:64px;padding-inline:32px}
+.lista{display:grid;gap:12px;margin-top:22px}
+.lista button{text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;padding:14px 20px}
+.lista small{grid-column:1;font-weight:400;font-size:15px;color:var(--suave)}
+.lista b{font-size:19px}
+.lista i{grid-area:1/2/3/3;font-style:normal;font-size:15px;color:var(--mar)}
+textarea{width:100%;min-height:120px;border:2px solid var(--linha);border-radius:12px;padding:16px;resize:vertical}
+.rapidas{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.rapidas button{min-height:44px;padding:8px 16px;font-size:16px;font-weight:500}
+ol{list-style:none;margin:22px 0 0;padding:0}
+li{padding:11px 0 11px 42px;position:relative;color:var(--suave);border-bottom:1px solid var(--linha)}
+li::before{content:"";position:absolute;left:4px;top:15px;width:20px;height:20px;border-radius:50%;border:3px solid var(--linha)}
+li.agora{color:var(--tinta);font-weight:600}
+li.agora::before{border-color:var(--boia);border-right-color:transparent;animation:gira .9s linear infinite}
+li.feito{color:var(--tinta)}
+li.feito::before{background:var(--mar);border-color:var(--mar)}
+li.feito::after{content:"";position:absolute;left:11px;top:19px;width:6px;height:10px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(42deg)}
+.plano{counter-reset:p;margin-top:0}.plano li{color:var(--tinta);counter-increment:p;padding-block:8px}
+.plano li::before{content:counter(p);border:0;top:8px;color:var(--mar);font-weight:750}
+@keyframes gira{to{transform:rotate(1turn)}}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 22px;margin:22px 0}
+dt{color:var(--suave)}dd{margin:0}
+details{margin-top:18px}summary{cursor:pointer;color:var(--mar);font-weight:600;padding:8px 0}
+pre{background:var(--claro);border-radius:10px;padding:14px;font-size:14px;overflow-x:auto;margin:8px 0 0}
+.oficial{border:2px dashed var(--mar);border-radius:14px;padding:34px 24px;margin-top:22px;text-align:center;background:var(--claro)}
+.oficial p{margin-inline:auto}
+footer{grid-column:1/-1;background:var(--fundo);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding:8px 24px;font-size:15px}
+footer button{margin-left:auto;min-height:44px;padding:6px 18px;background:none;border-color:#ffffff66;color:#fff;font-size:15px}
+footer button:hover{background:var(--mar);border-color:#fff}
+#demo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 24px;background:#ffe3d8;font-size:14px}
+#demo button{min-height:44px;padding:4px 14px;font-size:14px;border-color:#e9b7a5}
+#demo button[aria-pressed=true]{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+#pc{animation:boia 5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 90%}
+@keyframes boia{from{transform:rotate(-3deg)}to{transform:translateY(9px) rotate(2deg)}}
+.rosto{display:none}
+[data-e=doente] .r1,[data-e=exame] .r2,[data-e=bom] .r3{display:block}
+#feixe{animation:varre 1.8s ease-in-out infinite alternate}
+@keyframes varre{to{transform:translateY(116px)}}
+@media(max-width:760px),(max-height:520px){body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#cena{height:150px}#marca{left:20px;top:14px}section{padding-block:22px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="cena" data-e="doente">
+  <div id="marca">LinIA</div>
+  <svg viewBox="0 0 500 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="">
+    <circle cx="390" cy="150" r="54" fill="#fff" opacity=".75"/>
+    <path d="M-60 372Q60 330 180 368T420 360T620 372V760H-60Z" fill="#7cc4d3"/>
+    <path d="M-60 418Q70 386 200 420T450 414T640 420V760H-60Z" fill="#3796ae"/>
+    <g id="pc">
+      <path d="M212 408h76l14 62h-104z" fill="#c3d0d5"/><path d="M250 408h38l14 62h-52z" fill="#a4b5bc"/>
+      <rect x="112" y="212" width="276" height="204" rx="20" fill="#f7fbfc"/>
+      <path d="M368 212a20 20 0 0 1 20 20v164a20 20 0 0 1-20 20H132a20 20 0 0 1-20-14h236a20 20 0 0 0 20-20z" fill="#cddbe0"/>
+      <rect x="130" y="230" width="236" height="150" rx="9" fill="#0c2a35"/>
+      <g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+        <g class="rosto r1"><path d="M190 276l22 22M212 276l-22 22M284 276l22 22M306 276l-22 22"/><path d="M220 344q28-26 56 0"/></g>
+        <g class="rosto r2"><path d="M201 278v18M295 278v18M232 338h32"/><path id="feixe" d="M140 242h216" stroke="#ff5b2e" stroke-width="5"/></g>
+        <g class="rosto r3"><path d="M190 292q11-18 22 0M284 292q11-18 22 0"/><path d="M214 326q34 34 68 0"/></g>
+      </g>
+      <g fill="none"><ellipse cx="250" cy="470" rx="146" ry="37" stroke="#d8421a" stroke-width="42"/><ellipse cx="250" cy="463" rx="146" ry="37" stroke="#ff5b2e" stroke-width="38"/>
+      <ellipse cx="250" cy="463" rx="146" ry="37" stroke="#fff" stroke-width="38" pathLength="80" stroke-dasharray="8 12" stroke-dashoffset="4"/></g>
+    </g>
+    <path d="M-60 498Q60 468 190 500T440 494T640 500V760H-60Z" fill="#0b6a86"/>
+    <path d="M-60 586Q80 556 220 590T480 580T640 588V760H-60Z" fill="#07485e"/>
+  </svg>
+</div>
+<main id="tela" aria-live="polite"></main>
+<footer><span id="rede"></span><span id="discos"></span><button id="desligar"></button></footer>
+<div id="demo"></div>
+<script>
+{
+const $ = s => document.querySelector(s);
+
+// Textos da interface. Para incluir um idioma, copie um bloco e traduza os valores.
+const idiomas = {
+  'pt-BR': {
+    nome: 'Português', pais: 'Brasil',
+    rodape: { on: 'Internet: conectada', off: 'Internet: desconectada', intacto: 'Nada foi alterado neste computador', reparo: 'Reparo em andamento. Não desligue.', fim: 'Reparo concluído' },
+    cena: 'Um computador flutuando no mar, preso a uma boia', desligar: 'Desligar', outra: 'Escolher outra',
+    internet: ['Vamos resgatar seu computador', 'Primeiro, conecte à internet. Se tiver um cabo de rede, basta ligar.', 'Rede Wi-Fi', ['Sinal forte', 'Sinal médio', 'Sinal fraco']],
+    escolher: ['Quem vai ajudar você?', 'Escolha a inteligência artificial. Ela vai receber informações técnicas deste computador para descobrir o problema.'],
+    ias: [['Claude', 'Entre com sua conta da Anthropic'], ['ChatGPT', 'Entre com sua conta da OpenAI'], ['Gemini', 'Entre com sua conta do Google'], ['Usar grátis, sem conta', 'Modelos gratuitos do OpenCode, com limite de uso']],
+    entrar: ['Entre na sua conta', 'O login acontece no programa oficial. O LinIA não vê nem guarda a sua senha.', 'A tela de login oficial abre neste espaço.', 'Simular login feito'],
+    gratis: ['Antes de usar grátis', 'Os modelos gratuitos têm limite de uso e podem ficar indisponíveis.', 'O que for analisado pode ser usado para melhorar o serviço.', 'Se este computador tem informações confidenciais, prefira entrar com uma conta.', 'Entendi, continuar'],
+    pedir: ['O que está acontecendo?', 'Conte do seu jeito, ou deixe em branco. O LinIA descobre qual é o sistema e procura o defeito.', 'Ex.: atualizei ontem e hoje não liga mais', ['Parou depois de atualizar', 'Tela preta ou azul', 'Fica reiniciando', 'Está muito lento'], 'Descobrir o que está errado'],
+    examinar: ['Procurando o problema', 'Pode deixar comigo. Nesta etapa, nada é alterado.', ['Verificando a saúde dos discos', 'Descobrindo qual sistema está instalado', 'Lendo registros de erro e atualizações', 'Analisando a inicialização', 'Preparando a explicação']],
+    resultado: ['Sistema', 'Risco', 'Se você aceitar, vou:', 'Corrigir', 'Não corrigir', 'Ver detalhes técnicos'],
+    corrigir: ['Corrigindo', 'Não desligue o computador nem retire o pendrive.'],
+    pronto: ['Pronto, pode reiniciar', 'O reparo terminou e a conferência não encontrou erros. Retire o pendrive quando a tela apagar.', 'Reiniciar agora', 'Ver o que foi feito'],
+    recusou: ['Tudo bem, nada foi alterado', 'Seu computador está exatamente como antes. O que você quer fazer?', 'Ver o diagnóstico de novo', 'Contar outro problema'],
+    confirma: ['Desligar o computador?', 'O login e a conversa com a IA serão apagados do pendrive.', 'Continuar usando'],
+    demo: ['Protótipo com dados de exemplo. Simular:', 'Ir para o diagnóstico'],
+    casos: {
+      Windows: ['O Windows não liga porque uma atualização foi interrompida.', 'A atualização parou no meio e deixou os arquivos de inicialização incompletos.', 'Baixo. Seus arquivos pessoais não serão alterados.', ['Guardar uma cópia dos arquivos de inicialização', 'Desfazer a atualização incompleta', 'Recriar a inicialização do Windows', 'Conferir se tudo ficou certo']],
+      Linux: ['O Linux não liga porque o novo kernel foi instalado pela metade.', 'O espaço da partição de inicialização acabou durante a atualização.', 'Baixo. Sua pasta pessoal não será alterada.', ['Guardar uma cópia da partição de inicialização', 'Remover um kernel antigo para liberar espaço', 'Concluir a instalação do kernel', 'Conferir o menu de inicialização']],
+      pfSense: ['O firewall travou depois da atualização.', 'A versão nova não termina de iniciar. A versão anterior continua guardada no disco.', 'Médio. Mudanças feitas depois da atualização podem ser perdidas.', ['Guardar uma cópia das configurações do firewall', 'Voltar para a versão que funcionava', 'Conferir se a versão anterior está completa']]
+    }
+  },
+  en: {
+    nome: 'English', pais: 'United States',
+    rodape: { on: 'Internet: connected', off: 'Internet: not connected', intacto: 'Nothing has been changed on this computer', reparo: 'Repair in progress. Do not turn off.', fim: 'Repair finished' },
+    cena: 'A computer floating at sea, held up by a lifebuoy', desligar: 'Shut down', outra: 'Choose another',
+    internet: ["Let's rescue your computer", 'First, connect to the internet. If you have a network cable, just plug it in.', 'Wi-Fi network', ['Strong signal', 'Medium signal', 'Weak signal']],
+    escolher: ['Who should help you?', 'Choose the artificial intelligence. It will receive technical information about this computer to find the problem.'],
+    ias: [['Claude', 'Sign in with your Anthropic account'], ['ChatGPT', 'Sign in with your OpenAI account'], ['Gemini', 'Sign in with your Google account'], ['Use for free, no account', 'Free OpenCode models, with usage limits']],
+    entrar: ['Sign in to your account', 'You sign in through the official program. LinIA never sees or stores your password.', 'The official sign-in screen opens here.', 'Simulate sign-in'],
+    gratis: ['Before you use it for free', 'Free models have usage limits and may become unavailable.', 'What is analyzed may be used to improve the service.', 'If this computer holds confidential information, sign in with an account instead.', 'I understand, continue'],
+    pedir: ["What's going on?", 'Describe it your way, or leave it blank. LinIA identifies the system and looks for the fault.', "E.g. I updated yesterday and now it won't start", ['Stopped after an update', 'Black or blue screen', 'Keeps restarting', 'Very slow'], 'Find out what is wrong'],
+    examinar: ['Looking for the problem', 'Leave it to me. Nothing is changed at this stage.', ['Checking disk health', 'Identifying the installed system', 'Reading error logs and updates', 'Examining the startup process', 'Preparing the explanation']],
+    resultado: ['System', 'Risk', 'If you agree, I will:', 'Fix it', "Don't fix", 'Show technical details'],
+    corrigir: ['Fixing', 'Do not turn off the computer or remove the USB drive.'],
+    pronto: ['Done, you can restart', 'The repair is finished and the check found no errors. Remove the USB drive when the screen goes dark.', 'Restart now', 'See what was done'],
+    recusou: ['All right, nothing was changed', 'Your computer is exactly as it was. What would you like to do?', 'See the diagnosis again', 'Describe another problem'],
+    confirma: ['Shut down the computer?', 'Your sign-in and the conversation with the AI will be erased from the USB drive.', 'Keep using'],
+    demo: ['Prototype with sample data. Simulate:', 'Go to the diagnosis'],
+    casos: {
+      Windows: ["Windows won't start because an update was interrupted.", 'The update stopped halfway and left the startup files incomplete.', 'Low. Your personal files will not be changed.', ['Save a copy of the startup files', 'Undo the incomplete update', 'Rebuild Windows startup', 'Check that everything is right']],
+      Linux: ["Linux won't start because the new kernel was only partly installed.", 'The boot partition ran out of space during the update.', 'Low. Your home folder will not be changed.', ['Save a copy of the boot partition', 'Remove an old kernel to free up space', 'Finish installing the kernel', 'Check the boot menu']],
+      pfSense: ['The firewall froze after the update.', 'The new version does not finish starting. The previous version is still on the disk.', 'Medium. Changes made after the update may be lost.', ['Save a copy of the firewall settings', 'Go back to the version that worked', 'Check that the previous version is complete']]
+    }
+  },
+  es: {
+    nome: 'Español', pais: 'España y Latinoamérica',
+    rodape: { on: 'Internet: conectado', off: 'Internet: sin conexión', intacto: 'No se ha cambiado nada en este equipo', reparo: 'Reparación en curso. No lo apagues.', fim: 'Reparación terminada' },
+    cena: 'Un ordenador flotando en el mar, sujeto a un salvavidas', desligar: 'Apagar', outra: 'Elegir otra',
+    internet: ['Vamos a rescatar tu equipo', 'Primero, conéctate a internet. Si tienes un cable de red, basta con enchufarlo.', 'Red wifi', ['Señal fuerte', 'Señal media', 'Señal débil']],
+    escolher: ['¿Quién te va a ayudar?', 'Elige la inteligencia artificial. Recibirá información técnica de este equipo para encontrar el problema.'],
+    ias: [['Claude', 'Entra con tu cuenta de Anthropic'], ['ChatGPT', 'Entra con tu cuenta de OpenAI'], ['Gemini', 'Entra con tu cuenta de Google'], ['Usar gratis, sin cuenta', 'Modelos gratuitos de OpenCode, con límite de uso']],
+    entrar: ['Entra en tu cuenta', 'El acceso se hace en el programa oficial. LinIA no ve ni guarda tu contraseña.', 'La pantalla de acceso oficial se abre aquí.', 'Simular acceso'],
+    gratis: ['Antes de usarlo gratis', 'Los modelos gratuitos tienen límite de uso y pueden dejar de estar disponibles.', 'Lo que se analice puede usarse para mejorar el servicio.', 'Si este equipo tiene información confidencial, es mejor entrar con una cuenta.', 'Entendido, continuar'],
+    pedir: ['¿Qué está pasando?', 'Cuéntalo a tu manera o déjalo en blanco. LinIA identifica el sistema y busca el fallo.', 'Ej.: ayer actualicé y hoy ya no enciende', ['Falló tras actualizar', 'Pantalla negra o azul', 'Se reinicia sin parar', 'Va muy lento'], 'Descubrir qué está mal'],
+    examinar: ['Buscando el problema', 'Déjamelo a mí. En esta etapa no se cambia nada.', ['Comprobando el estado de los discos', 'Identificando el sistema instalado', 'Leyendo registros de errores y actualizaciones', 'Analizando el arranque', 'Preparando la explicación']],
+    resultado: ['Sistema', 'Riesgo', 'Si aceptas, voy a:', 'Corregir', 'No corregir', 'Ver detalles técnicos'],
+    corrigir: ['Corrigiendo', 'No apagues el equipo ni retires la memoria USB.'],
+    pronto: ['Listo, ya puedes reiniciar', 'La reparación terminó y la comprobación no encontró errores. Retira la memoria USB cuando se apague la pantalla.', 'Reiniciar ahora', 'Ver lo que se hizo'],
+    recusou: ['De acuerdo, no se cambió nada', 'Tu equipo está exactamente como antes. ¿Qué quieres hacer?', 'Ver el diagnóstico otra vez', 'Contar otro problema'],
+    confirma: ['¿Apagar el equipo?', 'El acceso y la conversación con la IA se borrarán de la memoria USB.', 'Seguir usando'],
+    demo: ['Prototipo con datos de ejemplo. Simular:', 'Ir al diagnóstico'],
+    casos: {
+      Windows: ['Windows no arranca porque se interrumpió una actualización.', 'La actualización se detuvo a la mitad y dejó incompletos los archivos de arranque.', 'Bajo. Tus archivos personales no se cambiarán.', ['Guardar una copia de los archivos de arranque', 'Deshacer la actualización incompleta', 'Reconstruir el arranque de Windows', 'Comprobar que todo quedó bien']],
+      Linux: ['Linux no arranca porque el nuevo kernel se instaló a medias.', 'La partición de arranque se quedó sin espacio durante la actualización.', 'Bajo. Tu carpeta personal no se cambiará.', ['Guardar una copia de la partición de arranque', 'Quitar un kernel antiguo para liberar espacio', 'Terminar la instalación del kernel', 'Comprobar el menú de arranque']],
+      pfSense: ['El firewall se bloqueó tras la actualización.', 'La versión nueva no termina de arrancar. La versión anterior sigue guardada en el disco.', 'Medio. Los cambios hechos después de la actualización pueden perderse.', ['Guardar una copia de la configuración del firewall', 'Volver a la versión que funcionaba', 'Comprobar que la versión anterior está completa']]
+    }
+  }
+};
+
+// Dados de exemplo. Na versão final, vêm do serviço de reparo do LinIA.
+const exemplos = {
+  Windows: ['Windows 11 Pro', 'nvme0n1p1: EFI\nnvme0n1p3: NTFS\npending.xml'],
+  Linux: ['Ubuntu 24.04', 'sda2: /boot 100%\ninitramfs: 0'],
+  pfSense: ['pfSense (ZFS)', 'ada0: ZFS readonly=on\nbootfs: ROOT/default']
+};
+const programas = ['Claude Code', 'Codex', 'Antigravity', 'OpenCode'];
+const redes = ['Casa_5G', 'Loja', 'Celular'];
+
+let t = idiomas['pt-BR'], caso = 'Windows', ia = 0, conectado = false, situacao = 'intacto', relogio;
+
+function rodape() {
+  $('#rede').textContent = t.rodape[conectado ? 'on' : 'off'];
+  $('#discos').textContent = t.rodape[situacao];
+  $('#desligar').textContent = t.desligar;
+  $('#aviso').textContent = t.demo[0];
+  $('#pular').textContent = t.demo[1];
+  $('#cena svg').setAttribute('aria-label', t.cena);
+}
+function mostrar(estado, html) {
+  clearInterval(relogio);
+  rodape();
+  $('#cena').dataset.e = estado;
+  $('#tela').innerHTML = `<section>${html}</section>`;
+  $('#tela').scrollTop = 0;
+  const alvo = $('#tela [data-foco]') || $('#tela h1');
+  if (alvo.tagName === 'H1') alvo.tabIndex = -1;
+  alvo.focus();
+}
+const ao = (s, f) => document.querySelectorAll(s).forEach((e, i) => e.onclick = () => f(i, e));
+const lista = itens => `<div class="lista">${itens.map(([n, d, f, l], i) => `<button ${i ? '' : 'data-foco'}${l ? ` lang="${l}"` : ''}><b>${n}</b><small>${d}</small><i>${f}</i></button>`).join('')}</div>`;
+
+function etapas(titulo, texto, passos, fim) {
+  mostrar('exame', `<h1>${titulo}</h1><p class="suave">${texto}</p><ol>${passos.map(p => `<li>${p}</li>`).join('')}</ol>`);
+  const itens = [...document.querySelectorAll('#tela li')];
+  let n = 0;
+  itens[0].className = 'agora';
+  relogio = setInterval(() => {
+    itens[n].className = 'feito';
+    if (++n < itens.length) itens[n].className = 'agora';
+    else { clearInterval(relogio); relogio = setTimeout(fim, 700); }
+  }, 1300);
+}
+
+const telas = {
+  idioma() {
+    mostrar('doente', `<h1>Idioma · Language</h1>${lista(Object.entries(idiomas).map(([c, i]) => [i.nome, i.pais, '', c]))}`);
+    ao('.lista button', i => {
+      const codigo = Object.keys(idiomas)[i];
+      t = idiomas[codigo];
+      document.documentElement.lang = codigo;
+      telas.internet();
+    });
+  },
+  internet() {
+    const [h, p, tipo, sinais] = t.internet;
+    mostrar('doente', `<h1>${h}</h1><p>${p}</p>${lista(redes.map((n, i) => [n, tipo, sinais[i]]))}`);
+    ao('.lista button', () => { conectado = true; telas.escolher(); });
+  },
+  escolher() {
+    mostrar('doente', `<h1>${t.escolher[0]}</h1><p>${t.escolher[1]}</p>${lista(t.ias.map(([n, d], i) => [n, d, programas[i]]))}`);
+    ao('.lista button', i => { ia = i; i === 3 ? telas.gratis() : telas.entrar(); });
+  },
+  entrar() {
+    const [h, p, espaco, ok] = t.entrar;
+    mostrar('doente', `<h1>${h}</h1><p>${p}</p>
+      <div class="oficial"><p><b>${programas[ia]}</b></p><p class="suave">${espaco}</p></div>
+      <div class="acoes"><button class="forte" id="ok" data-foco>${ok}</button><button id="volta">${t.outra}</button></div>`);
+    ao('#ok', telas.pedir); ao('#volta', telas.escolher);
+  },
+  gratis() {
+    const [h, p, uso, alerta, ok] = t.gratis;
+    mostrar('doente', `<h1>${h}</h1><p>${p}</p><p>${uso} <b>${alerta}</b></p>
+      <div class="acoes"><button class="forte" id="ok" data-foco>${ok}</button><button id="volta">${t.outra}</button></div>`);
+    ao('#ok', telas.pedir); ao('#volta', telas.escolher);
+  },
+  pedir() {
+    const [h, p, exemplo, rapidas, ok] = t.pedir;
+    mostrar('doente', `<h1>${h}</h1><p id="ajuda">${p}</p>
+      <textarea id="relato" aria-labelledby="ajuda" placeholder="${exemplo}"></textarea>
+      <div class="rapidas">${rapidas.map(r => `<button>${r}</button>`).join('')}</div>
+      <div class="acoes"><button class="forte grande" id="ok" data-foco>${ok}</button></div>`);
+    ao('.rapidas button', (i, e) => { $('#relato').value = e.textContent; $('#ok').focus(); });
+    ao('#ok', telas.examinar);
+  },
+  examinar() { etapas(...t.examinar, telas.resultado); },
+  resultado() {
+    const [achado, causa, risco, plano] = t.casos[caso], [sistema, tecnico] = exemplos[caso];
+    const [rs, rr, aceite, sim, nao, det] = t.resultado;
+    mostrar('exame', `<h1>${achado}</h1><p>${causa}</p>
+      <dl><dt>${rs}</dt><dd>${sistema}</dd><dt>${rr}</dt><dd>${risco}</dd></dl>
+      <p><b>${aceite}</b></p><ol class="plano">${plano.map(p => `<li>${p}</li>`).join('')}</ol>
+      <div class="acoes"><button class="forte grande" id="sim">${sim}</button><button class="grande" id="nao">${nao}</button></div>
+      <details><summary>${det}</summary><pre>${tecnico}</pre></details>`);
+    ao('#sim', telas.corrigir); ao('#nao', telas.recusou);
+  },
+  corrigir() {
+    situacao = 'reparo';
+    etapas(...t.corrigir, t.casos[caso][3], telas.pronto);
+  },
+  pronto() {
+    situacao = 'fim';
+    const [h, p, ok, ver] = t.pronto;
+    mostrar('bom', `<h1>${h}</h1><p>${p}</p>
+      <div class="acoes"><button class="forte grande" id="ok" data-foco>${ok}</button><button class="grande" id="rel">${ver}</button></div><div id="feito"></div>`);
+    ao('#ok', recomecar);
+    ao('#rel', () => { $('#feito').innerHTML = `<ol>${t.casos[caso][3].map(x => `<li class="feito">${x}</li>`).join('')}</ol>`; });
+  },
+  recusou() {
+    const [h, p, ver, outro] = t.recusou;
+    mostrar('doente', `<h1>${h}</h1><p>${p}</p>
+      <div class="acoes"><button class="forte" id="volta" data-foco>${ver}</button><button id="outro">${outro}</button></div>`);
+    ao('#volta', telas.resultado); ao('#outro', telas.pedir);
+  },
+  desligar() {
+    const [h, p, fica] = t.confirma;
+    mostrar('doente', `<h1>${h}</h1><p>${p}</p>
+      <div class="acoes"><button class="forte" id="ok">${t.desligar}</button><button id="volta" data-foco>${fica}</button></div>`);
+    ao('#ok', recomecar); ao('#volta', conectado ? telas.pedir : telas.internet);
+  }
+};
+
+function recomecar() {
+  conectado = false;
+  situacao = 'intacto';
+  telas.idioma();
+}
+$('#desligar').onclick = () => { if (situacao !== 'reparo') telas.desligar(); };
+
+$('#demo').innerHTML = '<span id="aviso"></span>' + Object.keys(exemplos).map(c => `<button aria-pressed="${c === caso}">${c}</button>`).join('') + '<button id="pular"></button>';
+ao('#demo [aria-pressed]', (i, e) => {
+  caso = e.textContent;
+  document.querySelectorAll('#demo [aria-pressed]').forEach(b => b.setAttribute('aria-pressed', b === e));
+  recomecar();
+});
+$('#pular').onclick = () => { conectado = true; situacao = 'intacto'; telas.resultado(); };
+recomecar();
+}
+</script>
+</body>
+</html>

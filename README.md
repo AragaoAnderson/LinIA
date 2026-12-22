@@ -3,24 +3,25 @@
 **Um pendrive Linux que liga direto numa IA para consertar computadores com problema.**
 
 > [!WARNING]
-> O projeto está em fase de planejamento. Ainda não existe ISO para baixar, e o que está descrito abaixo é o objetivo, não o estado atual.
+> O projeto está no começo. Ainda não existe ISO para baixar, e o que está descrito abaixo é o objetivo, não o estado atual.
 
-*English: LinIA is a planned bootable Linux rescue system that opens straight into an AI assistant to diagnose and repair Windows and Linux PCs. Brazilian Portuguese first. Nothing to download yet.*
+*English: LinIA is a planned bootable Linux rescue system that opens straight into an AI assistant to diagnose and repair Windows, Linux and pfSense machines. Available languages will start with Brazilian Portuguese, English and Spanish. Nothing to download yet.*
 
 ## A ideia
 
 1. Você liga o computador com problema pelo pendrive do LinIA.
 2. Conecta à internet.
-3. Escolhe a IA e entra com a sua conta.
-4. Descreve o problema com as suas palavras.
-5. A IA investiga, explica o que encontrou e só altera algo depois da sua aprovação.
+3. Escolhe a IA e entra com a sua conta, ou usa um modelo gratuito.
+4. Pede para corrigir, com as suas palavras.
+5. A IA identifica o sistema, descobre o que está errado e apresenta um plano.
+6. Você escolhe corrigir ou não. Sem a sua confirmação, nada é alterado.
 
 ## Objetivos
 
 - **Simples:** feito para quem não conhece Linux nem linha de comando.
-- **Em português do Brasil** desde o início, com espaço para outros idiomas.
+- **Em vários idiomas:** português do Brasil, inglês e espanhol primeiro, com espaço para outros.
 - **Sua escolha de IA:** mais de um provedor, usando a conta da própria pessoa.
-- **Windows e Linux:** diagnóstico e reparo dos dois sistemas.
+- **Windows, Linux e pfSense:** diagnóstico e reparo, incluindo sistemas que pararam depois de uma atualização.
 - **Seguro por padrão:** proteção aplicada pelo sistema, não apenas pedida à IA.
 
 ## Princípios de segurança
@@ -28,7 +29,7 @@
 Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o LinIA deve seguir estas regras:
 
 - O diagnóstico acontece com os discos em modo somente leitura.
-- Toda alteração é mostrada em linguagem clara e precisa de aprovação.
+- As alterações são apresentadas em um plano claro e só começam depois da confirmação.
 - O que puder ser salvo antes de uma alteração é salvo.
 - Todos os comandos executados ficam registrados.
 - Credenciais não são gravadas no pendrive, a menos que a pessoa peça.
@@ -38,14 +39,16 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 
 - [x] Definir a distribuição base e a forma de login
 - [ ] Confirmar com a Anthropic as condições para instalar o Claude Code
-- [ ] Gerar a primeira ISO que inicializa em máquina virtual
-- [ ] Rede e login na primeira tela
+- [x] Gerar a primeira ISO que inicializa em máquina virtual, com Secure Boot
+- [ ] Interface gráfica, rede e login na IA
 - [ ] Diagnóstico somente leitura
 - [ ] Reparos com aprovação e backup
 - [ ] Testes em computadores reais, com Secure Boot
 - [ ] Primeira versão pública
 
 A arquitetura e as decisões em aberto estão em [docs/arquitetura.md](docs/arquitetura.md).
+
+Para gerar a ISO de teste, veja [docs/gerar-iso.md](docs/gerar-iso.md). O protótipo da interface está em [interface/index.html](interface/index.html).
 
 ## Como participar
 

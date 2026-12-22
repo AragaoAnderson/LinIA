@@ -1,6 +1,6 @@
 # Como contribuir
 
-O LinIA está em fase de planejamento, então ideias e relatos de problemas reais ajudam tanto quanto código.
+O LinIA está no começo, então ideias e relatos de problemas reais ajudam tanto quanto código.
 
 ## Issues
 
