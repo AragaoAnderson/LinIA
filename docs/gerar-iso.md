@@ -26,6 +26,15 @@ O resultado fica em `dist/`, junto com o arquivo de verificação SHA-256. A ver
 
 A pasta de trabalho padrão é `/var/tmp/linia-iso`. Ela precisa ficar em um sistema de arquivos Linux, então não use uma pasta do Windows montada no WSL.
 
+## Gravar no pendrive
+
+Use um pendrive de 4 GB ou mais. **Tudo o que estiver nele será apagado.**
+
+- **Windows:** abra o [Rufus](https://rufus.ie/pt_BR/), escolha o pendrive e a ISO e clique em Iniciar. Se ele perguntar, escolha **Gravar no modo Imagem DD**.
+- **Linux:** confira o nome do pendrive com `lsblk` e rode `sudo dd if=dist/linia-0.1.0-dev-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress`, trocando `sdX` pelo nome dele. O disco errado seria apagado.
+
+Depois, ligue o computador pelo menu de boot (F12, F11, F9 ou Esc, conforme a marca). O Secure Boot pode ficar ligado.
+
 ## Testar em máquina virtual
 
 ```sh
@@ -51,9 +60,11 @@ testes/testar-oficina.py dist/linia-*.iso freebsd FreeBSD-15.2-RELEASE-amd64-zfs
 testes/testar-oficina.py dist/linia-*.iso ufs -
 testes/testar-oficina.py dist/linia-*.iso windows -
 testes/testar-oficina.py dist/linia-*.iso privacidade -
+testes/testar-oficina.py dist/linia-*.iso privacidade-ufs -
+testes/testar-oficina.py dist/linia-*.iso privacidade-zfs -
 ```
 
-Cada um estraga o disco, confere o defeito, conserta a cópia, testa, grava, liga o disco consertado e desfaz. Os de UFS e Windows usam discos simulados, sem o sistema instalado. O de privacidade confere que as pastas pessoais ficam fechadas e só abrem com a permissão.
+Cada um estraga o disco, confere o defeito, conserta a cópia, testa, grava, liga o disco consertado e desfaz. Os de UFS e Windows usam discos simulados, sem o sistema instalado. Os de privacidade conferem que as pastas pessoais ficam fechadas e só abrem com a permissão.
 
 Para conferir, dentro da própria ISO, que a IA não alcança o disco real:
 

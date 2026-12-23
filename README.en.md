@@ -57,7 +57,7 @@ An AI with access to someone's disks can cause data loss. LinIA must therefore f
 - [x] Build the first ISO that boots in a virtual machine, with Secure Boot
 - [x] Graphical interface and networking
 - [x] Workshop: the AI repairs a copy of the disks, with approval and undo, tested in a virtual machine
-- [ ] Closed personal folders, with an on-screen permission request (done, being tested in the ISO)
+- [x] Closed personal folders, with an on-screen permission request, tested in a virtual machine
 - [ ] Confirm sign-in and diagnosis with each AI
 - [ ] Test repairs on full Windows and pfSense installations
 - [ ] Support encrypted disks (BitLocker and LUKS)

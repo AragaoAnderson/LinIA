@@ -47,7 +47,7 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 - [x] Gerar a primeira ISO que inicializa em máquina virtual, com Secure Boot
 - [x] Interface gráfica e rede
 - [x] Oficina: a IA conserta uma cópia dos discos, com aprovação e desfazer, testada em máquina virtual
-- [ ] Pastas pessoais fechadas, com pedido de permissão na tela (pronto, em teste na ISO)
+- [x] Pastas pessoais fechadas, com pedido de permissão na tela, testadas em máquina virtual
 - [ ] Confirmar o login e o diagnóstico com cada IA
 - [ ] Testar reparos em instalações completas de Windows e pfSense
 - [ ] Atender discos criptografados (BitLocker e LUKS)
