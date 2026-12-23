@@ -25,6 +25,15 @@ MIDIA = "/run/live/medium"
 USUARIO = "linia-oficina"
 MAX_COMANDO = 1200
 MEMORIA_DA_COPIA = "70%"
+ESPERA_DA_PESSOA = 1800
+# O kernel da oficina bloqueia as pastas pessoais. Isto recusa antes os caminhos que ele
+# não reconhece: montar a pasta com outro nome, ler arquivos direto do disco e, no FreeBSD, /home.
+PESSOAIS = re.compile(
+    r"\bmount\b[^\n;|&]*(?:home|users)\b|\b(?:ntfscat|ntfsls|ntfsundelete|debugfs|xfs_db|photorec|btrfs\s+restore)\b"
+    r"|(?:nocase|ignore_case)\b", re.I)
+PESSOAIS_FREEBSD = re.compile(r"(?<![\w.-])(?:/[\w.-]+)*/(?:home|root/\.)|\bzdb\b", re.I)
+FECHADAS = ("as pastas pessoais estão fechadas. Investigue o sistema sem elas. Se o sistema estiver bom e a causa só puder "
+            "estar nelas, use pedir_acesso_pessoal")
 SEGREDOS = (
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S), "[chave removida]"),
     (re.compile(r"\$(?:y|6|5|1|2[abxy]?|gy|7)\$[^\s:<\"']+"), "[senha removida]"),
@@ -108,6 +117,9 @@ class Reparo:
         self.oficina = None
         self.atual = None
         self.passos = []
+        self.adiantada = False          # aberta antes da análise e ainda sem uso
+        self.acesso = None              # pedido para abrir as pastas pessoais
+        self.resposta = threading.Condition(self.trava)
         self.teste = None               # último teste, se nada mudou depois dele
 
     @staticmethod
@@ -124,7 +136,25 @@ class Reparo:
                 raise Erro("o plano já foi registrado. Encerre agora com uma frase curta")
         if not self.oficina:
             self.oficina = self.criar()
+        self.adiantada = False
         return self.oficina
+
+    def preparar(self, _=None):
+        """Abre a oficina enquanto a pessoa entra na conta, para a análise não esperar por ela."""
+        threading.Thread(target=self.adiantar, daemon=True).start()
+        return {}
+
+    def adiantar(self):
+        with self.uso:
+            if self.oficina or self.atual:
+                return
+            try:
+                self.oficina = self.criar()
+                self.adiantada = True
+                self.oficina.abrir("linux")
+                print("oficina: pronta", flush=True)
+            except Exception as falha:  # sem problema: ela abre quando a IA precisar
+                print("oficina: não abriu antes da análise:", falha, flush=True)
 
     # -------------------------------------------------- pedidos da IA
 
@@ -144,11 +174,38 @@ class Reparo:
             raise Erro("'comando' deve ser um texto com até 60 mil caracteres")
         if not isinstance(limite, int) or not 1 <= limite <= MAX_COMANDO:
             raise Erro(f"'limite_segundos' deve ficar entre 1 e {MAX_COMANDO}")
+        ambiente, abertas = dados.get("ambiente", "linux"), self.permitido()
+        if not abertas and (PESSOAIS.search(texto) or ambiente == "freebsd" and PESSOAIS_FREEBSD.search(texto)):
+            raise Erro(FECHADAS)
         oficina = self.aberta()
         self.teste = None
-        saida = oficina.executar(dados.get("ambiente", "linux"), texto, limite)
+        saida = oficina.executar(ambiente, texto, limite, abertas)
         saida["saida"] = limpar(saida["saida"])
         return saida
+
+    def permitido(self):
+        with self.trava:
+            return bool(self.acesso) and self.acesso["estado"] == "permitido"
+
+    def pedir_acesso_pessoal(self, dados):
+        """Pergunta à pessoa, na tela, e espera. Sem resposta, vale como não."""
+        motivo = dados.get("motivo")
+        if not isinstance(motivo, str) or not motivo.strip():
+            raise Erro("explique o 'motivo' em uma frase simples")
+        with self.resposta:
+            if self.atual:
+                raise Erro("o plano já foi registrado")
+            if "testar_inicio" not in self.passos:
+                raise Erro("primeiro investigue o sistema e use testar_inicio. O acesso só é pedido se o sistema estiver bom")
+            if not self.acesso:
+                self.acesso = {"id": uuid.uuid4().hex, "estado": "pedido", "motivo": motivo.strip()[:600]}
+            pedido = self.acesso
+            self.resposta.wait_for(lambda: pedido["estado"] != "pedido", ESPERA_DA_PESSOA)
+            if pedido["estado"] == "pedido":
+                pedido["estado"] = "recusado"
+            if pedido["estado"] == "permitido":
+                return {"permitido": True, "aviso": "Abra só o que for necessário para este defeito."}
+        return {"permitido": False, "aviso": "A pessoa não permitiu. Não insista. Conclua com o que já sabe."}
 
     def testar_inicio(self, dados):
         segundos = dados.get("segundos", 60)
@@ -194,7 +251,15 @@ class Reparo:
             plano = dict(self.atual) if self.atual else None
             if plano:
                 plano["imagem"] = bool(plano["imagem"])
-            return {"passos": list(self.passos), "plano": plano}
+            return {"passos": list(self.passos), "plano": plano, "acesso": dict(self.acesso) if self.acesso else None}
+
+    def responder_acesso(self, dados):
+        with self.resposta:
+            if not self.acesso or self.acesso["id"] != dados.get("id") or self.acesso["estado"] != "pedido":
+                raise Erro("este pedido não está mais disponível")
+            self.acesso["estado"] = "permitido" if dados.get("permitir") is True else "recusado"
+            self.resposta.notify_all()
+        return {}
 
     def imagem(self, _=None):
         with self.trava:
@@ -206,6 +271,13 @@ class Reparo:
                 raise Erro("um reparo está em andamento")
             if self.atual and self.atual["estado"] == "falhou" and not self.atual["intacto"]:
                 raise Erro("o disco ficou incompleto. Use Desfazer antes de começar outra análise")
+            if self.acesso and self.acesso["estado"] == "pedido":
+                self.acesso["estado"] = "recusado"
+                self.resposta.notify_all()
+        if self.adiantada:
+            with self.trava:
+                self.acesso, self.passos = None, []
+            return {}
         if self.oficina:
             self.oficina.matar()  # interrompe um comando que ainda esteja rodando
         with self.uso:
@@ -213,7 +285,7 @@ class Reparo:
                 self.oficina.descartar()
             self.oficina = self.teste = None
             with self.trava:
-                self.atual, self.passos = None, []
+                self.atual, self.acesso, self.passos = None, None, []
         return {}
 
     def mudar(self, dados, antes, depois):
@@ -250,8 +322,8 @@ class Reparo:
 
 
 REPARO = Reparo()
-DA_IA = ("inventario", "executar", "testar_inicio", "propor_plano")
-DA_TELA = ("ver", "imagem", "novo", "confirmar", "desfazer")
+DA_IA = ("inventario", "executar", "testar_inicio", "pedir_acesso_pessoal", "propor_plano")
+DA_TELA = ("ver", "imagem", "novo", "confirmar", "desfazer", "responder_acesso", "preparar")
 
 
 def atender_ia(metodo, dados):
@@ -261,6 +333,8 @@ def atender_ia(metodo, dados):
         if metodo not in REPARO.passos:
             REPARO.passos.append(metodo)
     print("IA:", metodo, json.dumps(dados, ensure_ascii=False)[:4000], flush=True)
+    if metodo in ("inventario", "pedir_acesso_pessoal"):  # não usam a oficina, então não esperam por ela
+        return getattr(REPARO, metodo)(dados)
     with REPARO.uso:
         return getattr(REPARO, metodo)(dados)
 

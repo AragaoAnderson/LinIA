@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -105,9 +106,13 @@ class OficinaFalsa:
     def __init__(self):
         self.feitos, self.muda, self.falha, self.intacto = [], {}, "", True
 
-    def executar(self, ambiente, comando, limite):
+    def executar(self, ambiente, comando, limite, pessoais=False):
+        self.pessoais = pessoais
         self.muda = {"sda": 10} if comando == "conserta" else self.muda
         return {"codigo": 0, "saida": "senha: abc"}
+
+    def abrir(self, ambiente):
+        self.feitos.append("abrir")
 
     def testar(self, uefi, segundos):
         return {"desligou_sozinho": False, "porta_serial": "login:", "imagem": "UE5H"}
@@ -214,6 +219,110 @@ class Planos(unittest.TestCase):
                 reparo.atender_ia(metodo, {})
 
 
+class MemoriaCheia(Temporario):
+    def test_copia_incompleta_nao_vira_plano(self):
+        copia = oficina.Oficina(self.pasta / "copia", {}, "/dev/null", None)
+        copia.conferir_espaco()
+        with mock.patch.object(oficina, "RESERVA", 1 << 62), self.assertRaisesRegex(oficina.Erro, "memória acabou"):
+            copia.conferir_espaco()
+        with self.assertRaisesRegex(oficina.Erro, "memória acabou"):  # continua valendo se o espaço voltar
+            copia.mudancas()
+
+
+class OficinaAdiantada(unittest.TestCase):
+    def test_a_analise_aproveita_a_oficina_aberta(self):
+        criadas = []
+
+        def criar():
+            criadas.append(OficinaFalsa())
+            return criadas[-1]
+
+        servico = reparo.Reparo(criar)
+        servico.adiantar()
+        self.assertEqual(criadas[0].feitos, ["abrir"])
+        servico.novo()
+        servico.executar({"comando": "ls"})
+        self.assertEqual(len(criadas), 1)
+        servico.novo()  # depois de usada, uma nova análise começa do zero
+        self.assertIn("descartar", criadas[0].feitos)
+        servico.executar({"comando": "ls"})
+        self.assertEqual(len(criadas), 2)
+
+    def test_falha_ao_adiantar_nao_impede_a_analise(self):
+        servico = reparo.Reparo(OficinaFalsa)
+        with mock.patch.object(OficinaFalsa, "abrir", side_effect=oficina.Erro("lenta")):
+            servico.adiantar()
+        self.assertEqual(servico.executar({"comando": "ls"})["codigo"], 0)
+
+
+class PastasPessoais(unittest.TestCase):
+    def setUp(self):
+        self.oficina = OficinaFalsa()
+        self.reparo = reparo.Reparo(lambda: self.oficina)
+        troca = mock.patch.object(reparo, "REPARO", self.reparo)
+        troca.start()
+        self.addCleanup(troca.stop)
+
+    def pedir(self, resposta):
+        """A IA pede acesso e a pessoa responde na tela. Devolve o que a IA recebe."""
+        recebido = []
+        ia = threading.Thread(target=lambda: recebido.append(reparo.atender_ia("pedir_acesso_pessoal", {"motivo": "perfil"})))
+        ia.start()
+        for _ in range(200):
+            acesso = reparo.atender_tela("ver", {})["acesso"]
+            if acesso:
+                break
+            time.sleep(0.01)
+        self.assertEqual((acesso["estado"], acesso["motivo"]), ("pedido", "perfil"))
+        self.assertFalse(self.reparo.permitido(), "sem resposta, continua fechado")
+        resposta(acesso["id"])
+        ia.join(5)
+        return recebido[0]["permitido"]
+
+    def test_recusa_caminhos_que_o_kernel_nao_ve(self):
+        for ambiente, texto in (
+            ("linux", "mount /dev/mapper/ubuntu-home /mnt/x"), ("linux", "mount -o subvol=@home /dev/sda2 /mnt/x"),
+            ("linux", "mount --bind /mnt/c/Users /tmp/x"), ("linux", "ntfscat /dev/sda3 Users/a/b"),
+            ("linux", "debugfs -R 'cat /home/a/b' /dev/sda2"), ("linux", "mount -t ntfs3 -o nocase /dev/sda3 /mnt"),
+            ("freebsd", "ls /tmp/z/home"), ("freebsd", "cat /mnt/root/.history"),
+        ):
+            with self.subTest(texto), self.assertRaisesRegex(reparo.Erro, "fechadas"):
+                self.reparo.executar({"ambiente": ambiente, "comando": texto})
+        for texto in ("mount /dev/sda2 /mnt; grep home /mnt/etc/fstab", "chroot /mnt apt-get -y -f install", "ls /mnt/Windows"):
+            self.reparo.executar({"ambiente": "linux", "comando": texto})
+            self.assertFalse(self.oficina.pessoais)
+
+    def test_so_pede_depois_de_testar_o_sistema(self):
+        with self.assertRaisesRegex(reparo.Erro, "testar_inicio"):
+            reparo.atender_ia("pedir_acesso_pessoal", {"motivo": "curiosidade"})
+        self.assertIsNone(reparo.atender_tela("ver", {})["acesso"])
+
+    def test_a_ia_nao_responde_por_si(self):
+        with self.assertRaises(reparo.Erro):
+            reparo.atender_ia("responder_acesso", {"id": "x", "permitir": True})
+
+    def test_pessoa_permite_e_vale_so_nesta_analise(self):
+        reparo.atender_ia("testar_inicio", {})
+        self.assertTrue(self.pedir(lambda i: reparo.atender_tela("responder_acesso", {"id": i, "permitir": True})))
+        self.reparo.executar({"comando": "ls /mnt/home/ana"})
+        self.assertTrue(self.oficina.pessoais)
+        reparo.atender_tela("novo", {})
+        self.assertFalse(self.reparo.permitido())
+
+    def test_recusa_vale_ate_o_fim(self):
+        reparo.atender_ia("testar_inicio", {})
+        self.assertFalse(self.pedir(lambda i: reparo.atender_tela("responder_acesso", {"id": i, "permitir": False})))
+        self.assertFalse(reparo.atender_ia("pedir_acesso_pessoal", {"motivo": "de novo"})["permitido"])
+
+    def test_sem_resposta_ou_cancelado_e_nao(self):
+        reparo.atender_ia("testar_inicio", {})
+        with mock.patch.object(reparo, "ESPERA_DA_PESSOA", 0.05):
+            self.assertFalse(reparo.atender_ia("pedir_acesso_pessoal", {"motivo": "perfil"})["permitido"])
+        reparo.atender_tela("novo", {})
+        reparo.atender_ia("testar_inicio", {})
+        self.assertFalse(self.pedir(lambda i: reparo.atender_tela("novo", {})))
+
+
 class Canal(Temporario):
     def test_so_o_usuario_certo_conecta(self):
         eu = pwd.getpwuid(os.getuid()).pw_name
@@ -245,12 +354,13 @@ class Agente(Temporario):
         self.trocar(agente, "CASA", self.pasta)
         self.trocar(agente, "TRABALHO", self.pasta)
         self.trocar(agente, "ENDERECO", self.pasta / "endereco")
-        (self.pasta / ".local/bin").mkdir(parents=True)
+        self.trocar(agente, "INCLUIDAS", self.pasta / "incluidas")
+        (self.pasta / "incluidas").mkdir()
         self.agente = agente.Agente()
         self.addCleanup(self.agente.parar)
 
     def programa(self, texto):
-        caminho = self.pasta / ".local/bin/claude"
+        caminho = self.pasta / "incluidas/claude"
         caminho.write_text("#!/bin/sh\n" + texto)
         caminho.chmod(0o755)
 
@@ -265,8 +375,10 @@ class Agente(Temporario):
         self.programa('case "$1$2" in\nauthstatus) test -e "$HOME/entrou" ;;\n'
                       'authlogin) echo https://claude.ai/x > "$LINIA_ENDERECO"; sleep 0.5; touch "$HOME/entrou" ;;\n'
                       '*) printf "%s" "$2" > "$HOME/pedido" ;;\nesac\n')
+        self.instalador("touch ../../baixou; exit 1")
         self.agente.escolher({"ia": "claude"})
         self.esperar("entrar")
+        self.assertFalse((self.pasta / "baixou").exists(), "não pode baixar o que já veio na ISO")
         time.sleep(0.3)
         self.assertEqual(self.agente.ver()["endereco"], "https://claude.ai/x")
         self.assertEqual(self.esperar("pronta", "erro")["fase"], "pronta")
@@ -275,6 +387,47 @@ class Agente(Temporario):
         pedido = (self.pasta / "pedido").read_text()
         self.assertIn("não liga", pedido)
         self.assertIn("español", pedido)
+
+    def instalador(self, texto):
+        alterado = {**agente.FERRAMENTAS["claude"], "instalar": texto}
+        troca = mock.patch.dict(agente.FERRAMENTAS, claude=alterado)
+        troca.start()
+        self.addCleanup(troca.stop)
+
+    NOVA = ("mkdir -p .local/bin; printf '#!/bin/sh\\necho nova >> %s/usos\\n' {} > .local/bin/claude; chmod +x .local/bin/claude")
+
+    def test_baixa_so_quando_nao_veio_na_iso(self):
+        self.instalador(self.NOVA.format(self.pasta))
+        self.agente.escolher({"ia": "claude"})
+        self.esperar("pronta")
+        self.assertIn("nova", (self.pasta / "usos").read_text())
+
+    def test_falha_do_download_aparece(self):
+        self.instalador("echo sem espaço; exit 1")
+        self.agente.escolher({"ia": "claude"})
+        dados = self.esperar("erro")
+        self.assertEqual((dados["erro"], dados["detalhe"]), ("instalacao", "sem espaço\n"))
+
+    def test_atualiza_se_o_provedor_recusar_a_versao(self):
+        self.programa('[ "$1" = auth ] && exit 0\necho "Error: this model requires a newer version"; exit 1\n')
+        self.instalador(self.NOVA.format(self.pasta))
+        self.agente.escolher({"ia": "claude"})
+        self.esperar("pronta")
+        self.assertFalse((self.pasta / "usos").exists())
+        self.agente.diagnosticar({"relato": "", "idioma": "en"})
+        self.assertEqual(self.esperar("pronta", "erro")["fase"], "pronta")
+        self.assertTrue((self.pasta / "usos").exists())
+
+    def test_pendrive_antigo_atualiza_sem_fazer_esperar(self):
+        self.programa("exit 0\n")
+        self.instalador("sleep 1; " + self.NOVA.format(self.pasta))
+        for idade, atualiza in ((5, False), (40, True)):
+            (self.pasta / "incluidas/data").write_text(str(int(time.time()) - idade * 86400))
+            self.agente.escolher({"ia": "claude"})
+            self.esperar("pronta")
+            self.assertFalse((self.pasta / "novas/bin/claude").exists())
+            time.sleep(2)
+            self.assertEqual((self.pasta / "novas/bin/claude").exists(), atualiza)
 
     def test_limite_de_uso(self):
         self.programa('[ "$1" = auth ] && exit 0\necho \'{"error":{"message":"Usage limit reached"}}\'; exit 1\n')

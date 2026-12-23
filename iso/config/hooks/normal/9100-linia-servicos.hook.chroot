@@ -1,9 +1,11 @@
 #!/bin/sh
 # Desliga tarefas agendadas que não fazem sentido em um pendrive de resgate.
 # fstrim e e2scrub poderiam agir nos discos do computador analisado.
+# As regras do AppArmor valem só dentro da oficina, que carrega a sua própria.
 set -e
 
 systemctl mask \
+    apparmor.service \
     fstrim.timer \
     e2scrub_all.timer \
     e2scrub_reap.service \

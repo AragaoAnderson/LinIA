@@ -1,0 +1,3 @@
+# Substitui a lista padrão do live-build, que traz o live-config. Veja iso/auto/config.
+live-boot
+systemd-sysv

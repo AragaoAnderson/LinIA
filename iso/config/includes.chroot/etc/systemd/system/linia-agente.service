@@ -1,6 +1,6 @@
 [Unit]
 Description=Ferramentas de IA do LinIA
-After=live-config.service linia-reparo.service
+After=linia-reparo.service
 
 [Service]
 User=linia-ia

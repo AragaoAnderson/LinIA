@@ -1,0 +1,40 @@
+# 0007: pastas pessoais fechadas até a pessoa permitir
+
+- **Situação:** aceita
+- **Data:** 23/12/2026
+
+## Contexto
+
+O que a IA lê vai para o provedor escolhido. Quem usa o LinIA precisa ter certeza de que documentos, fotos e conversas não serão lidos só porque o computador parou de ligar. Até aqui, isso era apenas uma instrução para a IA.
+
+## Decisão
+
+1. **Durante o diagnóstico, as pastas pessoais ficam fechadas:**
+   - `Users` e `Documents and Settings`, no Windows;
+   - `/home` e os arquivos ocultos de `/root`, no Linux e no FreeBSD;
+   - partições que só têm dados, como um `/home` separado ou um disco `D:`.
+2. A IA investiga primeiro o sistema. Ela só pode pedir acesso **depois de testar a inicialização**.
+3. Se a suspeita cair nas pastas pessoais, o LinIA mostra o motivo e pergunta. A opção em destaque é **Não permitir**. Ficar 30 minutos sem responder vale como não.
+4. A permissão vale só para aquela análise. Uma recusa vale até o fim dela.
+5. O resultado informa se as pastas ficaram fechadas ou foram abertas.
+
+## Como o bloqueio funciona
+
+| Onde | Como |
+|---|---|
+| Linux e Windows | Os comandos da IA rodam sob regras do AppArmor, aplicadas pelo kernel da oficina. Ler, listar ou alterar o que está nessas pastas é negado, mesmo para o administrador |
+| Partições só de dados | São retiradas da oficina antes do primeiro comando |
+| FreeBSD | O módulo `mac_bsdextended` nega ao administrador os arquivos dos usuários comuns |
+| Todos | O serviço de reparo recusa comandos conhecidos para contornar o bloqueio, como montar `/home` com outro nome ou usar `debugfs` e `ntfscat` |
+
+Se a proteção não puder ser ligada, nenhum comando da IA é executado.
+
+A resposta da pessoa vai da tela para o serviço de reparo. A IA não tem acesso a esse canal e não consegue responder por ela.
+
+## O que isto não garante
+
+- **O nome da pasta de cada usuário aparece**, como `Users\Ana`. O conteúdo, não.
+- **Leitura direta do disco:** a oficina precisa do disco inteiro para consertar partições e o boot. Uma IA que ignorasse as instruções e lesse os blocos do disco, sem passar pelos arquivos, não seria barrada pelo kernel. Os comandos ficam registrados.
+- **Dados pessoais fora dessas pastas**, como um banco de dados em `/var` ou uma pasta criada em `C:\`, não são reconhecidos.
+- **Imagem do teste:** se o computador entrar direto na área de trabalho, a tela enviada à IA pode mostrar o que está nela.
+- **Depois da permissão**, a IA pode ler tudo nessas pastas durante aquela análise. Ela é instruída a olhar só o necessário.

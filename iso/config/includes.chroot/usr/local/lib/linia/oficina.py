@@ -23,6 +23,7 @@ MAX_DISCOS = 5
 OVMF_CODIGO = "/usr/share/OVMF/OVMF_CODE_4M.fd"
 OVMF_VARIAVEIS = "/usr/share/OVMF/OVMF_VARS_4M.fd"
 FREEBSD = Path("/usr/local/share/linia/freebsd.iso")
+RESERVA = 64 << 20  # espaço livre mínimo na memória da cópia
 ATENDENTE = Path(__file__).resolve().parent / "atendente.sh"
 INICIO = "/usr/local/lib/linia/atendente.sh"
 AMBIENTES = ("linux", "freebsd")
@@ -65,6 +66,8 @@ class Oficina:
         self.restos = {}
         self.intacto = True  # se os discos reais estão como antes
         self.fator = 1 if acelerada() else 8
+        self.cheia = False   # a memória acabou, e a cópia pode ter ficado incompleta
+        self.lentidao = 1  # medida ao abrir a oficina; aumenta a espera dos testes
         self.pasta.mkdir(parents=True, exist_ok=True)
         self.telas = self.pasta / "telas"
         self.telas.mkdir(exist_ok=True)
@@ -190,15 +193,19 @@ class Oficina:
                        "-drive", f"if=none,id=midia,format=raw,media=cdrom,readonly=on,file={FREEBSD}",
                        "-device", "ide-cd,drive=midia,bus=ide.5,bootindex=0"]
         extras += ["-nic", rede]
+        inicio = time.monotonic()
         self.ligar(extras, 1280)
         self.canal = self.conectar("atendente", 20)
-        fim = time.monotonic() + 300 * min(self.fator, 4)
+        # Um computador lento, ou virtual, pode levar vários minutos. Desistir cedo impede o reparo.
+        fim = time.monotonic() + 1200
         # Nada é enviado antes do PRONTO: a porta ainda pode não estar aberta do outro lado.
         while (linha := self.linha(fim - time.monotonic())) != "PRONTO":
             if linha is None:
                 self.matar()
                 raise Erro("a oficina demorou demais para abrir")
         self.ambiente = ambiente
+        if ambiente == "linux":
+            self.lentidao = min(6, max(1, (time.monotonic() - inicio) / 15))
         ver = ("lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,SERIAL -e 7,11,2" if ambiente == "linux"
                else "gpart show -p; geom disk list | grep -E 'Geom name|ident'; zpool import")
         return self.comandar(ver, 60)["saida"]
@@ -231,16 +238,27 @@ class Oficina:
         saida = base64.b64decode("".join(partes)).decode("utf-8", "replace")
         return {"codigo": codigo, "saida": saida, **({"aviso": "tempo esgotado"} if codigo == 124 else {})}
 
-    def executar(self, ambiente, comando, limite):
+    def executar(self, ambiente, comando, limite, pessoais=False):
         discos = self.abrir(ambiente)
+        # O atendente da oficina lê esta linha antes de rodar o comando.
+        comando = f"# pastas pessoais: {'abertas' if pessoais else 'fechadas'}\n{comando}"
         try:
             saida = self.comandar(comando, limite * (2 if self.fator > 1 else 1))
         except Erro as falha:
             self.matar()
             raise Erro(f"{falha}. Ela será reaberta no próximo comando, e o último pode não ter terminado") from falha
+        self.conferir_espaco()
         if discos:
             saida["discos_na_oficina"] = discos
         return saida
+
+    def conferir_espaco(self):
+        """A memória guarda só o que muda. Se ela acabar, as mudanças não servem mais."""
+        area = os.statvfs(self.pasta)
+        self.cheia = self.cheia or area.f_bavail * area.f_frsize < RESERVA
+        if self.cheia:
+            raise Erro("a memória acabou: as mudanças não couberam, e esta cópia não pode ser usada. Nada foi alterado no "
+                       "computador. Encerre com 'etapas' vazia e explique que o reparo precisa de um computador com mais memória")
 
     def desligar(self):
         """Fecha os sistemas de arquivos da cópia antes de soltar as camadas."""
@@ -267,7 +285,7 @@ class Oficina:
         tela = self.telas / "tela.png"
         tela.unlink(missing_ok=True)
         with self.conectar("monitor", 20) as monitor:
-            fim = time.monotonic() + segundos * min(self.fator, 4)
+            fim = time.monotonic() + segundos * max(min(self.fator, 4), self.lentidao)
             while time.monotonic() < fim and self.maquina and self.maquina.poll() is None:
                 time.sleep(0.5)
             desligou = not self.maquina or self.maquina.poll() is not None
@@ -311,6 +329,7 @@ class Oficina:
 
     def mudancas(self):
         self.desligar()
+        self.conferir_espaco()
         return {nome: total for nome in self.discos
                 if (total := sum(len(novo) for _, _, novo in self.diferencas(nome)))}
 

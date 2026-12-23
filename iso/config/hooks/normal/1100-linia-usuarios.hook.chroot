@@ -1,6 +1,14 @@
 #!/bin/sh
-# Usuário da IA: sem grupos, sem senha e sem acesso aos discos ou à tela.
 set -e
+
+# Usuário da interface: abre sozinho no primeiro terminal, sem senha e sem ser administrador.
+useradd --create-home --uid 1000 --shell /bin/bash linia
+for grupo in audio video plugdev netdev; do
+    groupadd --force --system "$grupo"
+    usermod --append --groups "$grupo" linia
+done
+
+# Usuário da IA: sem grupos, sem senha e sem acesso aos discos ou à tela.
 
 useradd --system --create-home --home-dir /var/lib/linia-ia --shell /usr/sbin/nologin linia-ia
 chmod 700 /var/lib/linia-ia

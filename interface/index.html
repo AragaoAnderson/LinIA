@@ -14,8 +14,8 @@ h1:focus{outline:0}
 p{margin:0 0 16px;max-width:60ch}
 .suave{color:var(--suave)}
 #cena{background:var(--ceu);overflow:hidden;position:relative}
-#cena svg{width:100%;height:100%;display:block}
-#marca{position:absolute;left:32px;top:26px;font-size:28px;font-weight:800;letter-spacing:-.03em}
+#cena>svg{width:100%;height:100%;display:block}
+#marca{position:absolute;left:26px;top:20px}#marca svg{height:56px;display:block}
 main{overflow:auto;display:grid}
 section{margin:auto 0;padding:32px clamp(24px,5vw,80px);max-width:860px;width:100%}
 button,textarea{font:inherit;color:inherit}
@@ -38,7 +38,7 @@ ol{list-style:none;margin:22px 0 0;padding:0}
 li{padding:11px 0 11px 42px;position:relative;color:var(--suave);border-bottom:1px solid var(--linha)}
 li::before{content:"";position:absolute;left:4px;top:15px;width:20px;height:20px;border-radius:50%;border:3px solid var(--linha)}
 li.agora{color:var(--tinta);font-weight:600}
-li.agora::before{border-color:var(--boia);border-right-color:transparent;animation:gira .9s linear infinite}
+li.agora::before{border-color:var(--boia);border-right-color:transparent;animation:gira 1s steps(8) infinite}
 li.feito{color:var(--tinta)}
 li.feito::before{background:var(--mar);border-color:var(--mar)}
 li.feito::after{content:"";position:absolute;left:11px;top:19px;width:6px;height:10px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(42deg)}
@@ -63,19 +63,19 @@ footer button:hover{background:var(--mar);border-color:#fff}
 #demo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 24px;background:#ffe3d8;font-size:14px}
 #demo button{min-height:44px;padding:4px 14px;font-size:14px;border-color:#e9b7a5}
 #demo button[aria-pressed=true]{background:var(--tinta);color:#fff;border-color:var(--tinta)}
-#pc{animation:boia 5s steps(30) infinite alternate;transform-box:fill-box;transform-origin:50% 90%}
+#pc{animation:boia 5s steps(20) infinite alternate;transform-box:fill-box;transform-origin:50% 90%}
 @keyframes boia{from{transform:rotate(-3deg)}to{transform:translateY(9px) rotate(2deg)}}
 .rosto{display:none}
 [data-e=doente] .r1,[data-e=exame] .r2,[data-e=bom] .r3{display:block}
-#feixe{animation:varre 1.8s ease-in-out infinite alternate}
+#feixe{animation:varre 2.4s steps(10) infinite alternate}/* poucos quadros: sem placa de vídeo, cada um custa processador */[data-e=exame] #pc{animation:none}
 @keyframes varre{to{transform:translateY(116px)}}
-@media(max-width:760px),(max-height:520px){body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#cena{height:150px}#marca{left:20px;top:14px}section{padding-block:22px}}
+@media(max-width:760px),(max-height:520px){body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#cena{height:150px}#marca{left:16px;top:10px}#marca svg{height:40px}section{padding-block:22px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
 <div id="cena" data-e="doente">
-  <div id="marca">LinIA</div>
+  <div id="marca"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1404 512" role="img" aria-label="LinIA"><g transform="translate(15 16) scale(0.94)"><path d="M204 396h104l18 66a18 18 0 0 1-18 22H204a18 18 0 0 1-18-22z" fill="#0b6a86"/><rect x="58" y="58" width="396" height="330" rx="112" fill="#0c2a35"/><g fill="none" stroke-width="78"><rect x="58" y="58" width="396" height="330" rx="112" stroke="#ff5b2e"/><path d="M222 58h68M222 388h68M58 189v68M454 189v68" stroke="#fff"/></g><path d="M182 207q18-28 36 0M294 207q18-28 36 0M206 249q50 46 100 0" fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round"/></g><path d="M578.7 374H736V327.6H635.6V133.9H578.7ZM759.1 374H815.4V193.9H759.1ZM787.2 172.7C803.3 172.7 816.3 160.7 816.3 145.7C816.3 130.7 803.3 118.6 787.2 118.6C771.2 118.6 758.2 130.7 758.2 145.7C758.2 160.7 771.2 172.7 787.2 172.7ZM902.8 271.2C902.8 250.2 915.2 237.8 933.6 237.8C952 237.8 962.9 249.9 962.9 270.2V374H1019.2V259.3C1019.2 218.5 994.5 191.6 956.8 191.6C927.6 191.6 909.9 207.7 900.4 232.7L899.4 193.9H846.6V374H902.8Z" fill="#0c2a35"/><path d="M1117.3 133.9H1060.4V374H1117.3ZM1137.5 374H1200.7L1216.3 322.9H1296.2L1312.5 374H1376.3L1293.8 133.9H1217.6ZM1229.7 279.4 1232.9 269.1C1240.8 241.9 1247.9 211.6 1255.1 179.2C1262.9 211.4 1270.8 241.7 1279.2 269.1L1282.4 279.4Z" fill="#d8421a"/></svg></div>
   <svg viewBox="0 0 500 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="">
     <circle cx="390" cy="150" r="54" fill="#fff" opacity=".75"/>
     <path d="M-60 372Q60 330 180 368T420 360T620 372V760H-60Z" fill="#7cc4d3"/>
@@ -117,13 +117,14 @@ const idiomas = {
     gratis: ['Antes de usar grátis', 'Os modelos gratuitos têm limite de uso e podem ficar indisponíveis.', 'O que for analisado pode ser usado para melhorar o serviço.', 'Se este computador tem informações confidenciais, prefira entrar com uma conta.', 'Entendi, continuar'],
     pedir: ['O que está acontecendo?', 'Conte do seu jeito, ou deixe em branco. O LinIA descobre qual é o sistema e procura o defeito.', 'Ex.: atualizei ontem e hoje não liga mais', ['Parou depois de atualizar', 'Tela preta ou azul', 'Fica reiniciando', 'Está muito lento'], 'Descobrir o que está errado'],
     examinar: ['Procurando o problema', 'A IA trabalha em uma cópia do seu disco. O computador não é alterado nesta etapa, que pode demorar bastante.', ['Verificando a saúde dos discos', 'Abrindo uma cópia de trabalho', 'Investigando e corrigindo na cópia', 'Testando se o sistema liga', 'Preparando a explicação']],
+    acesso: ['Posso olhar as pastas pessoais?', 'Até agora elas ficaram fechadas. O sistema já foi verificado, e a IA acha que a causa pode estar nelas.', 'Motivo:', 'Se você permitir, a IA poderá ler arquivos dessas pastas nesta análise, e o que ela ler será enviado ao provedor da IA. Nada muda no computador sem a sua confirmação.', 'Não permitir', 'Permitir nesta análise', 'As pastas pessoais ficaram fechadas nesta análise.', 'As pastas pessoais foram abertas com a sua permissão.'],
     resultado: ['Sistema', 'Risco', 'O que foi corrigido na cópia:', 'Corrigir', 'Não corrigir', 'Ver detalhes técnicos'],
     corrigir: ['Corrigindo', 'Não desligue o computador nem retire o pendrive.'],
     pronto: ['Pronto, pode reiniciar', 'A correção foi gravada e conferida. Reinicie para confirmar que o computador liga normalmente. Retire o pendrive quando a tela apagar.', 'Reiniciar agora', 'Ver o que foi feito'],
     recusou: ['Tudo bem, nada foi alterado', 'Seu computador está exatamente como antes. O que você quer fazer?', 'Ver o diagnóstico de novo', 'Contar outro problema'],
     confirma: ['Desligar o computador?', 'O login e a conversa com a IA serão apagados do pendrive.', 'Continuar usando'],
     rede: { cabo: 'Você já está conectado à internet', cabotexto: 'Pode continuar. Se preferir, escolha outra rede.', continuar: 'Continuar', nenhuma: 'Nenhuma rede Wi-Fi encontrada. Ligue um cabo de rede ou aproxime o computador do roteador.', procurar: 'Procurar de novo', procurando: 'Procurando redes…', senha: 'Senha da rede', mostrar: 'Mostrar senha', conectar: 'Conectar', conectando: 'Conectando…', falhou: 'Não consegui conectar. Confira a senha e tente de novo.', empresa: 'Rede de empresa, ainda não atendida', erro: 'Algo não respondeu. Tente de novo.', portal: 'Esta rede pede um login em uma página, o que ainda não é possível aqui. Use outra rede.' },
-    preparar: ['Preparando', 'Estou baixando o programa oficial. Isso pode levar alguns minutos.', 'Cancelar', 'Tentar de novo'],
+    preparar: ['Preparando', 'Abrindo o programa oficial.', 'Cancelar', 'Tentar de novo', 'Estou baixando o programa oficial. Isso pode levar alguns minutos.'],
     falhas: { titulo: 'Não deu certo', instalacao: 'Não consegui baixar o programa. Confira a internet e tente de novo.', login: 'O login não foi concluído. Tente de novo.', limite: 'O limite de uso desta IA acabou por enquanto. Escolha outra ou tente mais tarde.', sem_modelo: 'Nenhum modelo gratuito que protege seus dados está disponível agora. Escolha outra opção.', sem_plano: 'A IA terminou sem apresentar um diagnóstico. Tente de novo ou escolha outra.', falhou: 'A IA parou antes de terminar. Tente de novo ou escolha outra.' },
     riscos: ['Baixo', 'Médio', 'Alto'], semReparo: 'A IA não encontrou um reparo seguro para este caso.',
     interrompido: ['Não consegui terminar o reparo', 'O conteúdo original foi mantido. Nada mudou no computador.', 'Analisar de novo', 'O disco pode ter ficado incompleto. Não desligue o computador e tente desfazer.'],
@@ -148,13 +149,14 @@ const idiomas = {
     gratis: ['Before you use it for free', 'Free models have usage limits and may become unavailable.', 'What is analyzed may be used to improve the service.', 'If this computer holds confidential information, sign in with an account instead.', 'I understand, continue'],
     pedir: ["What's going on?", 'Describe it your way, or leave it blank. LinIA identifies the system and looks for the fault.', "E.g. I updated yesterday and now it won't start", ['Stopped after an update', 'Black or blue screen', 'Keeps restarting', 'Very slow'], 'Find out what is wrong'],
     examinar: ['Looking for the problem', 'The AI works on a copy of your disk. The computer is not changed at this stage, which can take a long time.', ['Checking disk health', 'Opening a working copy', 'Investigating and fixing the copy', 'Testing whether the system starts', 'Preparing the explanation']],
+    acesso: ['May I look in the personal folders?', 'They have been closed until now. The system has been checked, and the AI thinks the cause may be in them.', 'Reason:', 'If you allow it, the AI can read files in these folders during this analysis, and what it reads is sent to the AI provider. Nothing changes on the computer without your confirmation.', "Don't allow", 'Allow for this analysis', 'Personal folders stayed closed during this analysis.', 'Personal folders were opened with your permission.'],
     resultado: ['System', 'Risk', 'What was fixed in the copy:', 'Fix it', "Don't fix", 'Show technical details'],
     corrigir: ['Fixing', 'Do not turn off the computer or remove the USB drive.'],
     pronto: ['Done, you can restart', 'The fix was written and checked. Restart to confirm that the computer starts normally. Remove the USB drive when the screen goes dark.', 'Restart now', 'See what was done'],
     recusou: ['All right, nothing was changed', 'Your computer is exactly as it was. What would you like to do?', 'See the diagnosis again', 'Describe another problem'],
     confirma: ['Shut down the computer?', 'Your sign-in and the conversation with the AI will be erased from the USB drive.', 'Keep using'],
     rede: { cabo: 'You are already connected to the internet', cabotexto: 'You can continue. If you prefer, choose another network.', continuar: 'Continue', nenhuma: 'No Wi-Fi network found. Plug in a network cable or move the computer closer to the router.', procurar: 'Search again', procurando: 'Searching for networks…', senha: 'Network password', mostrar: 'Show password', conectar: 'Connect', conectando: 'Connecting…', falhou: 'Could not connect. Check the password and try again.', empresa: 'Company network, not supported yet', erro: 'Something did not respond. Try again.', portal: 'This network asks you to sign in on a web page, which is not possible here yet. Use another network.' },
-    preparar: ['Getting ready', 'Downloading the official program. This may take a few minutes.', 'Cancel', 'Try again'],
+    preparar: ['Getting ready', 'Opening the official program.', 'Cancel', 'Try again', 'Downloading the official program. This may take a few minutes.'],
     falhas: { titulo: 'That did not work', instalacao: 'Could not download the program. Check the internet and try again.', login: 'Sign-in was not completed. Try again.', limite: 'This AI has reached its usage limit for now. Choose another or try later.', sem_modelo: 'No free model that protects your data is available right now. Choose another option.', sem_plano: 'The AI finished without giving a diagnosis. Try again or choose another.', falhou: 'The AI stopped before finishing. Try again or choose another.' },
     riscos: ['Low', 'Medium', 'High'], semReparo: 'The AI did not find a safe repair for this case.',
     interrompido: ['I could not finish the repair', 'The original content was kept. Nothing changed on the computer.', 'Examine again', 'The disk may be incomplete. Do not turn off the computer, and try to undo.'],
@@ -179,13 +181,14 @@ const idiomas = {
     gratis: ['Antes de usarlo gratis', 'Los modelos gratuitos tienen límite de uso y pueden dejar de estar disponibles.', 'Lo que se analice puede usarse para mejorar el servicio.', 'Si este equipo tiene información confidencial, es mejor entrar con una cuenta.', 'Entendido, continuar'],
     pedir: ['¿Qué está pasando?', 'Cuéntalo a tu manera o déjalo en blanco. LinIA identifica el sistema y busca el fallo.', 'Ej.: ayer actualicé y hoy ya no enciende', ['Falló tras actualizar', 'Pantalla negra o azul', 'Se reinicia sin parar', 'Va muy lento'], 'Descubrir qué está mal'],
     examinar: ['Buscando el problema', 'La IA trabaja en una copia de tu disco. El equipo no cambia en esta etapa, que puede tardar bastante.', ['Comprobando el estado de los discos', 'Abriendo una copia de trabajo', 'Investigando y corrigiendo en la copia', 'Probando si el sistema arranca', 'Preparando la explicación']],
+    acesso: ['¿Puedo mirar las carpetas personales?', 'Hasta ahora han estado cerradas. El sistema ya se revisó y la IA cree que la causa puede estar en ellas.', 'Motivo:', 'Si lo permites, la IA podrá leer archivos de esas carpetas en este análisis, y lo que lea se enviará al proveedor de la IA. Nada cambia en el equipo sin tu confirmación.', 'No permitir', 'Permitir en este análisis', 'Las carpetas personales permanecieron cerradas en este análisis.', 'Las carpetas personales se abrieron con tu permiso.'],
     resultado: ['Sistema', 'Riesgo', 'Lo que se corrigió en la copia:', 'Corregir', 'No corregir', 'Ver detalles técnicos'],
     corrigir: ['Corrigiendo', 'No apagues el equipo ni retires la memoria USB.'],
     pronto: ['Listo, ya puedes reiniciar', 'La corrección se guardó y se comprobó. Reinicia para confirmar que el equipo arranca con normalidad. Retira la memoria USB cuando se apague la pantalla.', 'Reiniciar ahora', 'Ver lo que se hizo'],
     recusou: ['De acuerdo, no se cambió nada', 'Tu equipo está exactamente como antes. ¿Qué quieres hacer?', 'Ver el diagnóstico otra vez', 'Contar otro problema'],
     confirma: ['¿Apagar el equipo?', 'El acceso y la conversación con la IA se borrarán de la memoria USB.', 'Seguir usando'],
     rede: { cabo: 'Ya tienes conexión a internet', cabotexto: 'Puedes continuar. Si lo prefieres, elige otra red.', continuar: 'Continuar', nenhuma: 'No se encontró ninguna red wifi. Enchufa un cable de red o acerca el equipo al router.', procurar: 'Buscar de nuevo', procurando: 'Buscando redes…', senha: 'Contraseña de la red', mostrar: 'Mostrar contraseña', conectar: 'Conectar', conectando: 'Conectando…', falhou: 'No se pudo conectar. Revisa la contraseña e inténtalo de nuevo.', empresa: 'Red de empresa, todavía no disponible', erro: 'Algo no respondió. Inténtalo de nuevo.', portal: 'Esta red pide iniciar sesión en una página web, algo que aquí todavía no es posible. Usa otra red.' },
-    preparar: ['Preparando', 'Estoy descargando el programa oficial. Puede tardar unos minutos.', 'Cancelar', 'Intentar de nuevo'],
+    preparar: ['Preparando', 'Abriendo el programa oficial.', 'Cancelar', 'Intentar de nuevo', 'Estoy descargando el programa oficial. Puede tardar unos minutos.'],
     falhas: { titulo: 'No ha funcionado', instalacao: 'No pude descargar el programa. Revisa la conexión e inténtalo de nuevo.', login: 'No se completó el acceso. Inténtalo de nuevo.', limite: 'Esta IA alcanzó su límite de uso por ahora. Elige otra o inténtalo más tarde.', sem_modelo: 'Ahora no hay ningún modelo gratuito que proteja tus datos. Elige otra opción.', sem_plano: 'La IA terminó sin dar un diagnóstico. Inténtalo de nuevo o elige otra.', falhou: 'La IA se detuvo antes de terminar. Inténtalo de nuevo o elige otra.' },
     riscos: ['Bajo', 'Medio', 'Alto'], semReparo: 'La IA no encontró una reparación segura para este caso.',
     interrompido: ['No pude terminar la reparación', 'Se mantuvo el contenido original. Nada cambió en el equipo.', 'Analizar de nuevo', 'El disco puede haber quedado incompleto. No apagues el equipo e intenta deshacer.'],
@@ -221,7 +224,7 @@ const exemplos = {
 const programas = ['Claude Code', 'Codex', 'Antigravity', 'OpenCode'];
 const redes = ['Casa_5G', 'Loja', 'Celular'];
 
-let t = idiomas['pt-BR'], caso = 'Windows', ia = 0, conectado = false, situacao = 'intacto', relogio, vez = 0, plano = null;
+let t = idiomas['pt-BR'], caso = 'Windows', ia = 0, conectado = false, situacao = 'intacto', relogio, vez = 0, plano = null, acesso = null;
 const codigos = ['claude', 'chatgpt', 'gemini', 'opencode'];
 
 function rodape() {
@@ -352,10 +355,10 @@ const telas = {
     ao('#volta', real ? telas.cancelar : telas.escolher);
     if (real) telas.esperarIA(true);
   },
-  // Baixa o programa oficial e leva ao login, se for preciso.
+  // Abre o programa oficial e leva ao login. Só baixa o programa se ele não veio na ISO.
   async preparar() {
     const [h, p, cancelar] = t.preparar;
-    mostrar('exame', `<h1>${h} ${programas[ia]}</h1><p>${p}</p><div class="acoes"><button id="volta">${cancelar}</button></div>`);
+    mostrar('exame', `<h1>${h} ${programas[ia]}</h1><p id="etapa">${p}</p><div class="acoes"><button id="volta">${cancelar}</button></div>`);
     ao('#volta', telas.cancelar);
     const minha = vez;
     await enviar('escolher', { ia: codigos[ia] });
@@ -368,7 +371,10 @@ const telas = {
       if (e.fase === 'pronta') telas.pedir();
       else if (e.fase === 'erro') telas.falha(e.erro, e.detalhe);
       else if (e.fase === 'entrar' && e.pagina && !entrando) telas.entrar();
-      else return false;
+      else {
+        if (e.fase === 'instalando' && $('#etapa')) $('#etapa').textContent = t.preparar[4];
+        return false;
+      }
       return true;
     });
   },
@@ -397,25 +403,39 @@ const telas = {
   },
   async examinar(relato) {
     if (!real) return etapas(...t.examinar, () => { plano = exemplo(); telas.resultado(); });
+    acesso = null;
+    telas.exame(() => enviar('diagnosticar', { relato, idioma: document.documentElement.lang }));
+  },
+  async exame(comecar) {
     const [h, p, passos] = t.examinar;
     mostrar('exame', `<h1>${h}</h1><p class="suave">${p}</p><ol>${passos.map(x => `<li>${x}</li>`).join('')}</ol>
       <div class="acoes"><button id="volta">${t.preparar[2]}</button></div>`);
     marcar(['agora']);
     ao('#volta', telas.cancelar);
     const minha = vez, ordem = ['inventario', null, 'executar', 'testar_inicio', 'propor_plano'];
-    if (!await enviar('diagnosticar', { relato, idioma: document.documentElement.lang }) || minha !== vez) return;
+    if (comecar && !await comecar() || minha !== vez) return;
     acompanhar(async atual => {
       const e = await api('ia'), r = await api('plano');
       if (!atual()) return true;
       // A IA vai e volta entre corrigir e testar. A lista mostra até onde ela já chegou.
       const longe = Math.max(0, ...r.passos.map(x => ordem.indexOf(x)));
       marcar(ordem.map((m, i) => i < longe ? 'feito' : i === longe ? 'agora' : ''));
+      acesso = r.acesso;
       if (r.plano) { plano = r.plano; telas.resultado(); }
+      else if (acesso && acesso.estado === 'pedido' && e.fase === 'diagnosticando') telas.consentir();
       else if (e.fase === 'erro') telas.falha(e.erro, e.detalhe);
       else if (e.fase !== 'diagnosticando') telas.falha('sem_plano', '');
       else return false;
       return true;
     });
+  },
+  // A IA só chega às pastas pessoais por aqui. Quem abre é o serviço de reparo, não a tela.
+  consentir() {
+    const [h, p, motivo, aviso, nao, sim] = t.acesso;
+    mostrar('exame', `<h1>${h}</h1><p>${p}</p><p><b>${motivo}</b> ${esc(acesso.motivo)}</p><p class="suave">${aviso}</p>
+      <div class="acoes"><button class="forte grande" id="nao" data-foco>${nao}</button><button class="grande" id="sim">${sim}</button></div>`);
+    const responder = async permitir => { if (await enviar('acesso', { id: acesso.id, permitir })) telas.exame(); };
+    ao('#nao', () => responder(false)); ao('#sim', () => responder(true));
   },
   // Os textos são da IA. O teste, o tamanho da mudança e a gravação são do LinIA.
   resultado() {
@@ -426,6 +446,7 @@ const telas = {
       <dl>${plano.sistema ? `<dt>${rs}</dt><dd>${esc(plano.sistema)}</dd>` : ''}${tem ? `<dt>${rr}</dt><dd>${risco}</dd>` : ''}</dl>
       ${tem ? `<p><b>${feito}</b></p><ol class="plano">${plano.etapas.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : `<p><b>${t.semReparo}</b></p>`}
       ${plano.orientacao ? `<p>${esc(plano.orientacao)}</p>` : ''}
+      <p class="suave">${acesso && acesso.estado === 'permitido' ? t.acesso[7] : t.acesso[6]}</p>
       <figure id="prova" hidden><figcaption>${t.tela}</figcaption><img alt=""></figure>
       ${tem ? `<p><b>${t.pergunta}</b></p>` : ''}
       <div class="acoes">${tem ? `<button class="forte grande" id="sim">${sim}</button><button class="grande" id="nao">${nao}</button>` : `<button class="forte" id="outro" data-foco>${t.recusou[3]}</button>`}</div>

@@ -1,0 +1,35 @@
+# Regras do kernel para os comandos da IA na oficina. Tudo é permitido, menos
+# as pastas pessoais. Só saem do caminho com o consentimento da pessoa, na tela.
+abi <abi/3.0>,
+
+@{ONDE}={,*/,*/*/,*/*/*/}
+
+profile linia-oficina flags=(attach_disconnected,mediate_deleted) {
+    capability,
+    network,
+    unix,
+    dbus,
+    signal,
+    mount,
+    remount,
+    umount,
+    pivot_root,
+    ptrace peer=linia-oficina,
+    /{,**} rwlkm,
+    /{,**} ix,
+
+    # Os comandos não podem trocar estas regras nem mexer em quem as aplica.
+    deny capability mac_admin,
+    deny capability mac_override,
+    deny /sys/kernel/security/** w,
+    deny /usr/local/lib/linia/** wl,
+
+    # O nome da pasta de cada usuário aparece. O que está dentro, não.
+    deny /@{ONDE}{home,@home,Users,USERS}/** mrwklx,
+    deny "/@{ONDE}Documents and Settings/**" mrwklx,
+    deny /@{ONDE}root/.** mrwklx,
+
+    # Nem renomear a pasta, o que a tiraria do alcance das regras acima.
+    deny /@{ONDE}{home,@home,Users,USERS}/ wl,
+    deny "/@{ONDE}Documents and Settings/" wl,
+}

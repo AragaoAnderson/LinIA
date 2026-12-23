@@ -32,8 +32,6 @@ def conferir(nome, certo, detalhe=""):
 
 
 def principal():
-    # Cria o usuário "linia". No boot normal, isso acontece sozinho.
-    rodar("systemctl", "start", "live-config")
     rodar("systemctl", "start", "linia-reparo", "linia-agente")
     for _ in range(50):
         if Path(TELA).exists() and Path("/run/linia-agente/tela.sock").exists():

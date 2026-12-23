@@ -35,8 +35,9 @@ A IA fica separada do acesso direto aos discos ([decisão 0006](decisoes/0006-di
 1. A IA roda com um usuário só dela, sem privilégios de administrador.
 2. Um serviço separado, com privilégios, oferece via MCP uma oficina: uma máquina virtual com a cópia dos discos.
 3. Na oficina, a IA executa qualquer comando. Nada disso muda o disco real.
-4. As mudanças só são gravadas no disco real se a pessoa confirmar em uma tela do LinIA, fora do controle da IA.
-5. O serviço registra os comandos da IA e guarda o conteúdo original para desfazer.
+4. As pastas pessoais ficam fechadas até a pessoa permitir ([decisão 0007](decisoes/0007-pastas-pessoais.md)).
+5. As mudanças só são gravadas no disco real se a pessoa confirmar em uma tela do LinIA, fora do controle da IA.
+6. O serviço registra os comandos da IA e guarda o conteúdo original para desfazer.
 
 ## Em aberto
 

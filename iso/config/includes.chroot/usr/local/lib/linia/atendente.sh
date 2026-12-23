@@ -39,6 +39,67 @@ export PATH HOME=/tmp LC_ALL=C.UTF-8
 mkdir -p /mnt /tmp/w
 cd /tmp || exit 1
 
+# Pastas pessoais: fechadas até a pessoa permitir. Se a proteção não puder ser
+# ligada, os comandos da IA não rodam.
+PROTEGIDO=
+if [ "$(uname -s)" = Linux ]; then
+    mount -t securityfs securityfs /sys/kernel/security 2>/dev/null
+    apparmor_parser --replace --skip-cache /usr/local/lib/linia/oficina.apparmor && PROTEGIDO=sim
+else
+    # Nega ao administrador os arquivos dos usuários comuns.
+    kldload mac_bsdextended 2>/dev/null
+    ugidfw add subject uid root object uid 1000:65533 mode n > /dev/null && PROTEGIDO=sim
+fi
+
+# Uma partição que só tem dados (/home separado, disco D:) sai da oficina.
+VISTAS=" "
+OCULTAS=
+so_dados() {
+    achou=1
+    for caminho in "$1"/* "$1"/.[!.]*; do
+        [ -e "$caminho" ] || continue
+        nome=$(basename "$caminho" | tr '[:upper:]' '[:lower:]')
+        case "$nome" in
+            lost+found | "system volume information") ;;
+            etc | usr | var | bin | lib | log | cache | boot | grub | grub2 | loader | efi | vmlinuz* | initr* | root | @ | @rootfs) return 1 ;;
+            windows | recovery | bootmgr | bootnxt | "\$winreagent") return 1 ;;
+            *) achou=0 ;;
+        esac
+    done
+    return $achou
+}
+ocultar_dados() {
+    for item in $(lsblk -nrpo NAME,FSTYPE,MAJ:MIN | awk '$2 ~ /^(ext[234]|xfs|btrfs|f2fs|ntfs|vfat|exfat)$/ { print $1 "|" $2 "|" $3 }' | sort -u); do
+        case "$VISTAS" in *" $item "*) continue ;; esac
+        disco=${item%%|*}
+        tipo=${item#*|}
+        tipo=${tipo%|*}
+        ! findmnt -n "$disco" > /dev/null || continue
+        case "$tipo" in
+            ext*) opcoes=ro,noload ;;
+            xfs) opcoes=ro,norecovery,nouuid ;;
+            *) opcoes=ro ;;
+        esac
+        [ "$tipo" != ntfs ] || tipo=ntfs3
+        mkdir -p /tmp/w/ver
+        mount -t "$tipo" -o "$opcoes" "$disco" /tmp/w/ver 2>/dev/null || continue
+        VISTAS="$VISTAS$item "
+        if so_dados /tmp/w/ver; then
+            OCULTAS="$OCULTAS $disco|${item##*|}"
+            rm -f "$(readlink -f "$disco")" "$disco"
+        fi
+        umount /tmp/w/ver
+    done
+}
+mostrar_dados() {
+    for item in $OCULTAS; do
+        numero=${item#*|}
+        mkdir -p "$(dirname "${item%|*}")"
+        mknod "${item%|*}" b "${numero%:*}" "${numero#*:}"
+    done
+    OCULTAS=
+}
+
 # Entrada no descritor 3 e saída no 4.
 if [ "$(uname -s)" = Linux ]; then
     until PORTA=$(ls /dev/vport*p* 2>/dev/null); do sleep 1; done
@@ -88,8 +149,25 @@ while read -r tipo a b c <&3; do
             echo "C $a" >&4
             base64 -d < "$arquivo" > /tmp/w/comando
             : > "$arquivo"
-            timeout -k 5 "$b" sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
-            codigo=$?
+            # A primeira linha vem do LinIA, nunca da IA, e diz se a pessoa permitiu.
+            read -r acesso < /tmp/w/comando
+            : > /tmp/w/saida
+            if [ "$acesso" = "# pastas pessoais: abertas" ]; then
+                if [ "$(uname -s)" = Linux ]; then mostrar_dados; else ugidfw remove 0 2>/dev/null; fi
+                timeout -k 5 "$b" sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
+                codigo=$?
+            elif [ -z "$PROTEGIDO" ]; then
+                echo "A proteção das pastas pessoais não ligou. Nenhum comando foi executado." > /tmp/w/saida
+                codigo=126
+            elif [ "$(uname -s)" = Linux ]; then
+                ocultar_dados
+                timeout -k 5 "$b" aa-exec -p linia-oficina -- sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
+                codigo=$?
+                [ -z "$OCULTAS" ] || echo "[Partições só com dados pessoais, fechadas:$(for i in $OCULTAS; do printf ' %s' "${i%|*}"; done)]" >> /tmp/w/saida
+            else
+                timeout -k 5 "$b" sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
+                codigo=$?
+            fi
             sync
             tamanho=$(wc -c < /tmp/w/saida | tr -d ' ')
             echo "I $a" >&4

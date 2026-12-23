@@ -2,6 +2,7 @@
 # Gera a ISO do LinIA. Precisa rodar como root em um Debian 13.
 #
 # Uso: scripts/gerar-iso.sh [pasta de trabalho]
+#   IAS=livres deixa de fora as ferramentas de IA que não têm licença livre.
 set -euo pipefail
 
 RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -44,6 +45,7 @@ chmod 755 auto/config config/hooks/normal/*.hook.* config/includes.chroot/usr/lo
 echo "$VERSAO" > config/includes.chroot/etc/linia-versao
 install -D -m 644 "$RAIZ/interface/index.html" config/includes.chroot/usr/local/share/linia/index.html
 "$RAIZ/scripts/preparar-freebsd.sh" "$PWD/config/includes.chroot/usr/local/share/linia/freebsd.iso"
+"$RAIZ/scripts/preparar-ias.sh" "$PWD/config/includes.chroot/opt/linia-ia" "${IAS:-todas}"
 
 # NIVEL=3 gera mais rápido, com uma ISO um pouco maior. Útil para testes.
 lb config --chroot-squashfs-compression-level "${NIVEL:-15}"
@@ -54,3 +56,6 @@ cp linia-amd64.hybrid.iso "$RAIZ/dist/$ISO"
 cd "$RAIZ/dist"
 sha256sum "$ISO" > "$ISO.sha256"
 echo "ISO gerada: dist/$ISO"
+if [ "${IAS:-todas}" = todas ]; then
+    echo "Ela inclui programas proprietários. Antes de distribuir, veja docs/decisoes/0002-login-e-agentes.md."
+fi

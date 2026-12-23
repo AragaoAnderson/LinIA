@@ -1,3 +1,5 @@
+<img src="docs/imagens/logo/horizontal.svg" alt="LinIA" height="110">
+
 # LinIA
 
 **Um pendrive Linux que liga direto numa IA para consertar computadores com problema.**
@@ -6,6 +8,8 @@
 > O projeto está em testes. Ainda não existe ISO para baixar, só para gerar. O reparo foi testado apenas em máquina virtual, e o diagnóstico com uma IA real ainda não foi confirmado. Não use em um computador com dados importantes sem cópia.
 
 *English: LinIA is a planned bootable Linux rescue system that opens straight into an AI assistant to diagnose and repair Windows, Linux and pfSense machines. Available languages will start with Brazilian Portuguese, English and Spanish. It is in early testing, with nothing to download yet.*
+
+![Tela da análise: a IA verifica os discos, investiga e corrige em uma cópia e testa se o sistema liga](docs/imagens/telas/analise.png)
 
 ## A ideia
 
@@ -29,6 +33,7 @@
 
 Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o LinIA deve seguir estas regras:
 
+- **As pastas pessoais ficam fechadas.** `Users`, `/home` e partições só de dados não são lidas no diagnóstico. Se o sistema estiver bom e a causa puder estar nelas, o LinIA explica o motivo e pede permissão. Veja [como funciona e os limites](docs/decisoes/0007-pastas-pessoais.md).
 - A IA trabalha em uma cópia. O disco real fica protegido contra gravação.
 - As alterações são apresentadas em um plano claro e só são gravadas depois da confirmação.
 - O conteúdo original é guardado antes da gravação, para poder desfazer até desligar.
@@ -39,10 +44,10 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 ## Etapas
 
 - [x] Definir a distribuição base e a forma de login
-- [ ] Confirmar com a Anthropic as condições para instalar o Claude Code
 - [x] Gerar a primeira ISO que inicializa em máquina virtual, com Secure Boot
 - [x] Interface gráfica e rede
 - [x] Oficina: a IA conserta uma cópia dos discos, com aprovação e desfazer, testada em máquina virtual
+- [ ] Pastas pessoais fechadas, com pedido de permissão na tela (pronto, em teste na ISO)
 - [ ] Confirmar o login e o diagnóstico com cada IA
 - [ ] Testar reparos em instalações completas de Windows e pfSense
 - [ ] Atender discos criptografados (BitLocker e LUKS)

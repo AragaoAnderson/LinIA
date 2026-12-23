@@ -1,12 +1,7 @@
 # Sistema ao vivo
-live-boot
-live-config
-live-config-systemd
-systemd-sysv
 dbus
 dbus-user-session
 polkitd
-user-setup
 
 # Compressão do initramfs
 zstd
@@ -23,6 +18,9 @@ firefox-esr
 fonts-inter
 python3
 procps
+
+# Bloqueio das pastas pessoais na oficina
+apparmor
 
 # Oficina: máquina virtual com a cópia dos discos
 qemu-system-x86

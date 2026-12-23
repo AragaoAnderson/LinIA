@@ -30,6 +30,10 @@ FERRAMENTAS = [
         "uefi": {"type": "boolean", "description": "true para UEFI, false para BIOS. O padrão é o modo deste computador"},
         "segundos": {"type": "integer", "minimum": 5, "maximum": 600, "default": 60,
                      "description": "Quanto esperar antes de olhar a tela. Windows costuma precisar de 120 ou mais"}}),
+    ferramenta("pedir_acesso_pessoal", "Pede à pessoa, na tela, permissão para abrir as pastas pessoais (Users, /home e "
+               "partições de dados), que ficam fechadas. Use só depois de verificar o sistema e concluir que ele está bom e "
+               "que a causa só pode estar nelas. Espera a resposta. Se for não, conclua sem elas.", {
+        "motivo": {"type": "string", "description": "O que você precisa olhar e por quê, em uma frase simples"}}, ["motivo"]),
     ferramenta("propor_plano", "Mostra à pessoa o que foi encontrado e o que foi corrigido na cópia. Se ela aceitar, o LinIA "
                "leva exatamente essas mudanças ao disco real. Use uma vez, no final. Se não conseguiu corrigir, envie "
                "'etapas' vazia e explique em 'orientacao'.", {

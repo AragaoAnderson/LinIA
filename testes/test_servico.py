@@ -2,6 +2,7 @@
 
 import http.client
 import importlib.util
+import io
 import json
 import os
 import sys
@@ -179,6 +180,30 @@ class Ligacao(unittest.TestCase):
         for valor in (None, "sim", 1):
             with self.subTest(valor), self.assertRaises(servico.Erro):
                 servico.decidir({"id": "a", "corrigir": valor})
+
+
+class Adiantar(unittest.TestCase):
+    def test_le_uma_vez_e_respeita_a_memoria(self):
+        for livre, esperado in ((10**9, ["a", "b"]), (3000, ["a"])):
+            lidos = []
+
+            def abrir(caminho, *_, lidos=lidos, **__):
+                lidos.append(caminho.name)
+                return io.BytesIO(b"x")
+
+            with (
+                self.subTest(livre=livre),
+                tempfile.TemporaryDirectory() as pasta,
+                mock.patch.object(servico, "ADIANTADO", threading.Lock()),
+                mock.patch.object(servico, "memoria_livre", lambda livre=livre: livre),
+                mock.patch.object(servico, "PROGRAMAS", [Path(pasta) / n for n in ("falta", "a", "b")]),
+            ):
+                for nome in ("a", "b"):
+                    (Path(pasta) / nome).write_bytes(b"x" * 1000)
+                with mock.patch.object(Path, "open", abrir):
+                    servico.adiantar()
+                    servico.adiantar()
+            self.assertEqual(lidos, esperado)
 
 
 if __name__ == "__main__":

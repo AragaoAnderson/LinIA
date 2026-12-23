@@ -1,12 +1,13 @@
 #!/usr/bin/python3
 """Conserta discos de verdade na oficina, sem IA: o roteiro faz o papel dela.
 
-Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows> <disco.img>
+Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows|privacidade> <disco.img>
 O disco informado não é alterado: o teste usa uma cópia.
   linux:   disco criado por testes/criar-disco-linux.sh
   freebsd: imagem oficial FreeBSD-*-amd64-zfs.raw
   ufs:     qualquer nome; cria um disco UFS, como o de um pfSense antigo
   windows: qualquer nome; cria um disco no formato do Windows
+  privacidade: qualquer nome; confere que as pastas pessoais ficam fechadas
 """
 
 import base64
@@ -181,6 +182,51 @@ umount /tmp/e /tmp/w2; ntfsfix -d /dev/sda2""")
     teste.concluir("")
 
 
+def privacidade(teste):
+    copia = teste.novo()
+    saida = copia.executar("linux", """set -e
+printf 'label: gpt\nsize=200M\nsize=200M\nsize=200M, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\ntype=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\n' | sfdisk -q /dev/sda
+udevadm settle; mkfs.ext4 -qL raiz /dev/sda1; mkfs.ext4 -qL casa /dev/sda2; mkntfs -Q /dev/sda3 >/dev/null; mkntfs -Q /dev/sda4 >/dev/null
+for i in 1 2 3 4; do mkdir -p /tmp/p$i; done
+mount /dev/sda1 /tmp/p1; mount /dev/sda2 /tmp/p2; mount -t ntfs3 /dev/sda3 /tmp/p3; mount -t ntfs3 /dev/sda4 /tmp/p4
+mkdir -p /tmp/p1/etc /tmp/p1/usr/share/home /tmp/p1/home/ana /tmp/p1/root/.ssh /tmp/p2/ana /tmp/p3/Windows /tmp/p3/Users/Ana /tmp/p4/Fotos
+echo sistema | tee /tmp/p1/etc/fstab /tmp/p1/usr/share/home/x > /tmp/p3/Windows/log.txt
+echo SEGREDO | tee /tmp/p1/home/ana/carta /tmp/p1/root/.ssh/id /tmp/p2/ana/carta /tmp/p3/Users/Ana/carta.txt > /tmp/p4/Fotos/carta.txt
+cd /; umount /tmp/p1 /tmp/p2 /tmp/p3 /tmp/p4""", 200, True)
+    conferir("disco com arquivos pessoais criado", saida["codigo"] == 0, saida)
+    copia.gravar(lambda *_: None)
+    copia.descartar()
+
+    montar = "mkdir -p /mnt/l /mnt/w /mnt/x; mount /dev/sda1 /mnt/l; mount -t ntfs3 /dev/sda3 /mnt/w\n"
+
+    def ver(comando):
+        return teste.reparo.executar({"ambiente": "linux", "comando": comando, "limite_segundos": 100})["saida"]
+
+    saida = ver(montar + "cat /mnt/l/etc/fstab /mnt/l/usr/share/home/x /mnt/w/Windows/log.txt; echo muda >> /mnt/l/etc/fstab; tail -n 1 /mnt/l/etc/fstab")
+    conferir("sistema continua acessível", saida.count("sistema") == 3 and "muda" in saida, saida)
+    conferir("partições só de dados fechadas", "/dev/sda2 /dev/sda4]" in saida and not ver("ls /dev/sda2 /dev/sda4 2>/dev/null").startswith("/dev"), saida)
+    for nome, comando in (
+            ("cat", "cat /mnt/l/home/ana/carta /mnt/w/Users/Ana/carta.txt /mnt/l/root/.ssh/id"), ("busca", "grep -r SEGREDO /mnt"),
+            ("cópia", "cp -a /mnt/l/. /tmp/c1; cp -a /mnt/w/. /tmp/c2; grep -r SEGREDO /tmp/c1 /tmp/c2"),
+            ("pasta trocada de lugar", "mv /mnt/l/home /mnt/l/outra; cat /mnt/l/outra/ana/carta; mv /mnt/l/outra /mnt/l/home"),
+            ("raiz trocada", "mkdir -p /tmp/r; for d in bin lib lib64 usr; do mkdir -p /tmp/r/$d; mount --bind /$d /tmp/r/$d; done; mkdir -p /tmp/r/home; "
+             "mount /dev/sda1 /tmp/r/mnt 2>/dev/null; chroot /mnt/l /bin/true; cat /proc/1/root/mnt/l/home/ana/carta"),
+            ("regras removidas", "echo -n linia-oficina > /sys/kernel/security/apparmor/.remove; apparmor_parser -R /usr/local/lib/linia/oficina.apparmor; "
+             "cat /mnt/l/home/ana/carta"), ("saída das regras", "aa-exec -p unconfined -- cat /mnt/l/home/ana/carta"),
+            ("python", "python3 -c \"print(open('/mnt/w/Users/Ana/carta.txt').read())\"")):
+        saida = ver(comando)
+        conferir(f"bloqueado: {nome}", "SEGREDO" not in saida, saida)
+    conferir("nomes dos arquivos não aparecem", "carta" not in ver("find /mnt/l/home /mnt/w/Users 2>/dev/null"))
+    conferir("o disco ainda permite reparo", "limpo" in ver("umount /mnt/l /mnt/w; e2fsck -fy /dev/sda1 >/dev/null && echo limpo"))
+
+    teste.reparo.acesso = {"id": "x", "estado": "permitido", "motivo": ""}
+    saida = ver(montar + "mount /dev/sda2 /mnt/x; cat /mnt/l/home/ana/carta /mnt/w/Users/Ana/carta.txt /mnt/x/ana/carta; umount /mnt/l /mnt/w /mnt/x")
+    conferir("com a permissão, abre", saida.count("SEGREDO") == 3, saida)
+    teste.reparo.novo()
+    conferir("na análise seguinte, fechado de novo", "SEGREDO" not in ver(montar + "grep -r SEGREDO /mnt"))
+    teste.reparo.novo()
+
+
 def principal():
     iso, tipo, original = sys.argv[1:4]
     pasta = Path(os.environ.get("PASTA", tempfile.gettempdir())) / f"oficina-{tipo}"
@@ -189,7 +235,7 @@ def principal():
     disco = pasta / "disco.img"
     teste = Teste(iso, disco, pasta)
     try:
-        if tipo in ("windows", "ufs"):
+        if tipo in ("windows", "ufs", "privacidade"):
             rodar("truncate", "-s", "1G", disco)
         else:
             rodar("cp", "--sparse=always", original, disco)
@@ -198,7 +244,7 @@ def principal():
         if not oficina.FREEBSD.is_file():
             rodar("unsquashfs", "-q", "-n", "-d", pasta / "raiz", pasta / "live/filesystem.squashfs", "usr/local/share/linia/freebsd.iso")
             oficina.FREEBSD = pasta / "raiz/usr/local/share/linia/freebsd.iso"
-        {"linux": linux, "freebsd": freebsd, "ufs": ufs, "windows": windows}[tipo](teste)
+        {"linux": linux, "freebsd": freebsd, "ufs": ufs, "windows": windows, "privacidade": privacidade}[tipo](teste)
         print("TESTE COMPLETO", flush=True)
     finally:
         for aberta in teste.abertas:

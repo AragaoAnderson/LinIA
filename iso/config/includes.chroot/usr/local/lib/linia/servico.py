@@ -5,11 +5,13 @@ Roda como usuário comum e atende somente este computador. Não acessa discos:
 leva a decisão da pessoa ao serviço de reparo, que confere e executa.
 """
 
+import contextlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -27,6 +29,8 @@ SECURE_BOOT = Path(
 TECLADOS = {"pt-BR": "br", "en": "us", "es": "es"}
 AGENTE = "/run/linia-agente/tela.sock"
 REPARO = "/run/linia-reparo/tela.sock"
+PROGRAMAS = [Path("/opt/linia-ia") / p for p in ("claude", "codex", "agy", "opencode")]
+ADIANTADO = threading.Lock()
 # Únicas páginas que o LinIA abre para o login.
 LOGINS = {"claude.ai", "claude.com", "platform.claude.com", "auth.openai.com", "accounts.google.com"}
 BSSID = re.compile(r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
@@ -133,7 +137,35 @@ def ler(nome):
         return ""
 
 
+def memoria_livre():
+    for linha in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+        if linha.startswith("MemAvailable:"):
+            return int(linha.split()[1]) * 1024
+    return 0
+
+
+def adiantar():
+    """Lê as ferramentas de IA para a memória, que é bem mais rápida que o pendrive.
+
+    Começa quando a tela inicial aparece, uma vez só, e usa até metade da memória livre.
+    """
+    if not ADIANTADO.acquire(blocking=False):
+        return
+    resta = memoria_livre() // 2
+    for programa in PROGRAMAS:
+        try:
+            resta -= programa.stat().st_size
+            if resta < 0:
+                return
+            with programa.open("rb", buffering=0) as arquivo:
+                while arquivo.read(1 << 20):
+                    pass
+        except OSError:
+            continue
+
+
 def estado():
+    threading.Thread(target=adiantar, daemon=True).start()
     try:
         versao = VERSAO.read_text(encoding="utf-8").strip()
     except OSError:
@@ -204,6 +236,8 @@ def ia():
 
 
 def escolher(pedido):
+    with contextlib.suppress(Erro, OSError):
+        pedir(REPARO, "preparar", {})
     return pedir(AGENTE, "escolher", {"ia": pedido.get("ia")})
 
 
@@ -250,6 +284,13 @@ def decidir(pedido):
     return pedir(REPARO, "confirmar", {"id": pedido.get("id")}) if pedido["corrigir"] else pedir(REPARO, "novo")
 
 
+def acesso(pedido):
+    """Resposta da pessoa ao pedido para abrir as pastas pessoais."""
+    if not isinstance(pedido.get("permitir"), bool):
+        raise Erro("pedido_invalido")
+    return pedir(REPARO, "responder_acesso", {"id": pedido.get("id"), "permitir": pedido["permitir"]})
+
+
 def imagem():
     return pedir(REPARO, "imagem")
 
@@ -261,7 +302,8 @@ def desfazer(pedido):
 LEITURAS = {"/api/imagem": imagem, "/api/estado": estado, "/api/redes": redes, "/api/ia": ia, "/api/plano": plano}
 ACOES = {
     "/api/conectar": conectar, "/api/idioma": idioma, "/api/energia": energia, "/api/escolher": escolher,
-    "/api/entrar": entrar, "/api/diagnosticar": diagnosticar, "/api/parar": parar, "/api/decidir": decidir, "/api/desfazer": desfazer}
+    "/api/entrar": entrar, "/api/diagnosticar": diagnosticar, "/api/parar": parar, "/api/decidir": decidir, "/api/desfazer": desfazer,
+    "/api/acesso": acesso}
 
 
 def dono(cliente, porta):

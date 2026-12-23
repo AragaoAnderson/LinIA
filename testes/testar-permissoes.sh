@@ -27,7 +27,7 @@ VM=(qemu-system-x86_64 -m 4096 -smp 2 -display none -no-reboot -monitor none)
 [ ! -w /dev/kvm ] || VM+=(-enable-kvm -cpu host)
 
 timeout 2400 "${VM[@]}" -nic none -serial file:reparo.log -kernel "${KERNEL[0]}" -initrd "${INITRD[0]}" \
-    -append "boot=live components username=linia live-config.nocomponents=sudo,policykit,locales,tzdata,keyboard-configuration console=ttyS0 systemd.run=\"/bin/sh -c 'mount -o ro -L ROTEIRO /mnt; exec python3 /mnt/reparo-na-vm.py >/dev/ttyS0 2>&1'\"" \
+    -append "boot=live console=ttyS0 systemd.run=\"/bin/sh -c 'mount -o ro -L ROTEIRO /mnt; exec python3 /mnt/reparo-na-vm.py >/dev/ttyS0 2>&1'\"" \
     -drive "if=virtio,format=raw,file=linux.img" \
     -drive "if=virtio,format=raw,readonly=on,file=roteiro.img" \
     -drive "if=virtio,format=raw,file=raid.img" \

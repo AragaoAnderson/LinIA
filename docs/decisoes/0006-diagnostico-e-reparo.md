@@ -38,9 +38,9 @@ O RAID e os volumes LVM do computador não são ativados pelo pendrive, porque i
 
 ## Privacidade
 
-Com comandos livres, a IA pode ler qualquer arquivo não criptografado do computador, e o que ela lê vai para o provedor escolhido.
+Com comandos livres, a IA pode ler os arquivos do sistema, e o que ela lê vai para o provedor escolhido.
 
-- Ela é instruída a não abrir documentos pessoais, mas isso é uma instrução, não um bloqueio.
+- As pastas pessoais ficam fechadas até a pessoa permitir. O bloqueio e os limites dele estão na [decisão 0007](0007-pastas-pessoais.md).
 - O LinIA esconde senhas, hashes e chaves privadas em formatos conhecidos. Esse filtro não reconhece todo segredo possível.
 - A tela de escolha da IA avisa que arquivos do sistema serão lidos.
 
@@ -51,7 +51,8 @@ A ferramenta oficial informa o endereço de login, e a interface o abre em outra
 ## Limites atuais
 
 - **Discos criptografados** (BitLocker, LUKS): ainda não há uma tela para a pessoa digitar a chave.
-- **Memória:** a cópia, a máquina virtual e a IA ficam na memória. O recomendado é ter 8 GB; com menos de 4 GB, pode não funcionar. Mudanças maiores que a memória livre não cabem.
+- **Memória:** a cópia, a máquina virtual e a IA ficam na memória. O recomendado é ter 8 GB; com menos de 4 GB, pode não funcionar. O tamanho do disco não importa: ele é lido do original, e a memória guarda só o que muda. Um disco de 1 TB abre tão rápido quanto um de 100 GB. As mudanças podem ocupar até 70% da memória. Se não couberem, o LinIA recusa o plano e nada é gravado.
+- **Computador lento ou virtual:** a oficina pode levar vários minutos para abrir. Ela começa a abrir durante o login, e a espera dos testes aumenta conforme a velocidade medida.
 - **Processador sem virtualização**, ou com ela desligada na BIOS: funciona, mas fica muito lento.
 - **Pacotes do FreeBSD:** o `pkg` levou de 11 a 18 minutos nos testes, por causa do tamanho do catálogo.
 - **Lista de boot da placa-mãe (UEFI):** a oficina não a altera. A IA apenas orienta.

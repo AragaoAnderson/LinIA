@@ -1,6 +1,5 @@
 [Unit]
 Description=Diagnóstico e reparo do LinIA
-After=live-config.service
 
 [Service]
 ExecStart=/usr/local/lib/linia/reparo.py

@@ -3,8 +3,8 @@
 set -e
 
 # A interface roda como "linia" e a IA como "linia-ia". Nenhum vira administrador.
-# Por isso os componentes "sudo" e "policykit" do live-config ficam desligados.
-# Idioma, fuso e teclado já vêm prontos na imagem (hook 1000-linia-idioma).
+# Usuários, idioma, fuso e teclado já vêm prontos na imagem (hooks 1000 e 1100).
+# O live-config não é usado: ele refaria isso a cada boot, com uma longa espera.
 lb config noauto \
     --mode debian \
     --distribution trixie \
@@ -24,5 +24,5 @@ lb config noauto \
     --iso-application "LinIA" \
     --iso-volume "LINIA" \
     --image-name linia \
-    --bootappend-live "boot=live components username=linia hostname=linia live-config.nocomponents=sudo,policykit,locales,tzdata,keyboard-configuration" \
+    --bootappend-live "boot=live quiet systemd.hostname=linia" \
     "$@"

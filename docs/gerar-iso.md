@@ -1,12 +1,12 @@
 # Como gerar e testar a ISO
 
-A ISO atual é uma versão de teste. Ela abre a interface em três idiomas, conecta à internet, instala a IA escolhida e conserta uma cópia dos discos antes de gravar. **Não use em um computador com dados importantes sem cópia.**
+A ISO atual é uma versão de teste. Ela abre a interface em três idiomas, conecta à internet, já traz as ferramentas de IA e conserta uma cópia dos discos antes de gravar. **Não use em um computador com dados importantes sem cópia.**
 
 ## O que é preciso
 
 - Debian 13 em um computador, máquina virtual ou ambiente isolado (`chroot`).
 - Acesso de administrador (root).
-- Cerca de 10 GB livres.
+- Cerca de 15 GB livres.
 
 ```sh
 apt install live-build qemu-system-x86 qemu-utils ovmf e2fsprogs debootstrap fdisk xorriso squashfs-tools xz-utils curl python3
@@ -17,6 +17,8 @@ apt install live-build qemu-system-x86 qemu-utils ovmf e2fsprogs debootstrap fdi
 ```sh
 scripts/gerar-iso.sh
 ```
+
+A ISO inclui as ferramentas oficiais das quatro IAs, baixadas na geração. Duas delas não têm licença livre. **Para distribuir a ISO, use `IAS=livres`** e veja a [decisão 0002](decisoes/0002-login-e-agentes.md).
 
 Para testar mais rápido, use `NIVEL=3 scripts/gerar-iso.sh`. A ISO fica um pouco maior.
 
@@ -48,9 +50,10 @@ testes/testar-oficina.py dist/linia-*.iso linux /tmp/linux.img
 testes/testar-oficina.py dist/linia-*.iso freebsd FreeBSD-15.2-RELEASE-amd64-zfs.raw
 testes/testar-oficina.py dist/linia-*.iso ufs -
 testes/testar-oficina.py dist/linia-*.iso windows -
+testes/testar-oficina.py dist/linia-*.iso privacidade -
 ```
 
-Cada um estraga o disco, confere o defeito, conserta a cópia, testa, grava, liga o disco consertado e desfaz. Os de UFS e Windows usam discos simulados, sem o sistema instalado.
+Cada um estraga o disco, confere o defeito, conserta a cópia, testa, grava, liga o disco consertado e desfaz. Os de UFS e Windows usam discos simulados, sem o sistema instalado. O de privacidade confere que as pastas pessoais ficam fechadas e só abrem com a permissão.
 
 Para conferir, dentro da própria ISO, que a IA não alcança o disco real:
 
@@ -72,6 +75,7 @@ python3 -m unittest discover testes
 
 | Caminho | Conteúdo |
 |---|---|
+| `docs/imagens/` | Logo e telas |
 | `interface/` | Página da interface, copiada para a ISO |
 | `iso/auto/config` | Opções do `live-build` |
 | `iso/config/package-lists/` | Pacotes instalados |

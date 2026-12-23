@@ -21,14 +21,23 @@
 3. As ferramentas oficiais são usadas sem modificações e com todas as formas de login disponíveis.
 4. A primeira versão terá **Claude Code, Codex CLI e Antigravity CLI** (Gemini).
    Quem não tem conta ou não quer entrar pode usar os **modelos gratuitos do OpenCode**.
-5. As ferramentas são baixadas do fornecedor oficial quando a pessoa escolhe a IA, em vez de irem dentro da ISO.
+5. As ferramentas **vêm dentro da ISO**. Elas são baixadas dos fornecedores oficiais quando a ISO é gerada, sem modificações, e abrem na hora. Se a ISO tiver mais de 30 dias, ou se o provedor recusar a versão, o LinIA baixa a atual em segundo plano.
 6. As ações de reparo são oferecidas por um serviço próprio do LinIA, via MCP, protocolo aceito pelas quatro ferramentas.
 
 ## Motivos
 
-- O Claude Code não é software livre: seu uso segue os termos comerciais da Anthropic. O Codex CLI usa a licença Apache 2.0. O Antigravity CLI segue os termos do Google, e não encontramos uma licença de redistribuição.
+- O Claude Code não é software livre: seu uso segue os termos comerciais da Anthropic. O Codex CLI usa a licença Apache 2.0. O OpenCode usa a licença MIT. O Antigravity CLI segue os termos do Google, e não encontramos uma licença de redistribuição.
 - Um único serviço de reparo atende a todas as IAs, e as regras de segurança ficam em um só lugar.
-- Baixar na hora entrega a versão atual e mantém a ISO menor.
+- Quem está com o computador parado não pode esperar downloads de centenas de megabytes. A primeira versão baixava na hora, e o teste mostrou que a espera era longa demais.
+
+## Distribuição da ISO
+
+O repositório tem só os scripts, sem nenhuma dessas ferramentas. O cuidado é com quem distribui uma ISO pronta:
+
+- **ISO para uso próprio** (`scripts/gerar-iso.sh`): inclui as quatro ferramentas.
+- **ISO para distribuir:** `IAS=livres scripts/gerar-iso.sh` inclui só Codex e OpenCode. As outras duas são baixadas quando a pessoa as escolhe.
+- **Claude Code:** a Anthropic permite a pré-instalação em produtos, desde que o responsável aceite os termos comerciais, o programa não seja modificado, todas as formas de login continuem disponíveis e cada pessoa use a própria conta.
+- **Antigravity:** falta uma autorização do Google para redistribuir.
 
 ## Consequências
 
@@ -44,7 +53,8 @@
 
 ## Pendências
 
-- [ ] Perguntar à Anthropic se um pendrive gratuito e de código aberto que instala o Claude Code conta como "pré-instalação em produto", caso que exige aceitar os termos comerciais.
+- [ ] Antes de publicar uma ISO com o Claude Code, aceitar os termos comerciais da Anthropic, que valem para pré-instalação.
+- [ ] Perguntar ao Google se o Antigravity CLI pode ir dentro de uma ISO pública.
 - [ ] Confirmar com o OpenCode se o uso sem conta em um pendrive público respeita os termos, que restringem uso em nome de terceiros e processos sem login.
 - [ ] Testar o login completo de Claude, ChatGPT e Gemini no sistema ao vivo. As três ferramentas já abrem a página oficial no Debian 13, mas ninguém entrou em uma conta ainda.
 - [ ] Avaliar o programa da OpenAI para aplicativos de código aberto.
