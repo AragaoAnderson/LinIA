@@ -1,13 +1,13 @@
 <img src="docs/imagens/logo/horizontal.svg" alt="LinIA" height="110">
 
+**Português** | [English](README.en.md)
+
 # LinIA
 
 **Um pendrive Linux que liga direto numa IA para consertar computadores com problema.**
 
 > [!WARNING]
 > O projeto está em testes. Ainda não existe ISO para baixar, só para gerar. O reparo foi testado apenas em máquina virtual, e o diagnóstico com uma IA real ainda não foi confirmado. Não use em um computador com dados importantes sem cópia.
-
-*English: LinIA is a planned bootable Linux rescue system that opens straight into an AI assistant to diagnose and repair Windows, Linux and pfSense machines. Available languages will start with Brazilian Portuguese, English and Spanish. It is in early testing, with nothing to download yet.*
 
 ![Tela da análise: a IA verifica os discos, investiga e corrige em uma cópia e testa se o sistema liga](docs/imagens/telas/analise.png)
 
