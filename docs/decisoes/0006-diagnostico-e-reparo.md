@@ -34,7 +34,7 @@ O pfSense é feito sobre o FreeBSD. O `pkg` e os outros programas dele não roda
 
 O reparo atende em dois canais, um para a IA e outro para a tela, e o sistema informa qual usuário está do outro lado. A página da interface faz a mesma conferência.
 
-O RAID e os volumes LVM do computador não são ativados pelo pendrive, porque isso poderia gravar nos discos. A IA os ativa na cópia. A proteção contra gravação vale desde o início do boot.
+O RAID e os volumes LVM do computador não são ativados pelo pendrive, porque isso poderia gravar nos discos. A oficina os ativa na cópia. A proteção contra gravação vale desde o início do boot.
 
 ## Privacidade
 
@@ -58,6 +58,7 @@ A ferramenta oficial informa o endereço de login, e a interface o abre em outra
 - **Lista de boot da placa-mãe (UEFI):** a oficina não a altera. A IA apenas orienta.
 - **Teste de inicialização:** acontece em um computador virtual. Um defeito ligado à placa de vídeo ou a outro equipamento pode não aparecer.
 - **Processadores ARM e firewalls sem vídeo:** não atendidos.
+- **Proxmox com a raiz em ZFS:** ainda não é atendido. O Linux do LinIA não abre ZFS, e o FreeBSD não roda as ferramentas do Proxmox. A instalação padrão, em LVM, é atendida.
 - **Até cinco discos** por computador.
 - **Modelos gratuitos:** só são usados aqueles cujo provedor, segundo o OpenCode, não treina com os dados. A lista fica em `agente.py`. O limite de uso é baixo e, nos nossos testes, impediu o diagnóstico.
 
@@ -68,6 +69,7 @@ Tudo em máquina virtual, com um roteiro no papel da IA.
 | Disco | Defeito | Resultado |
 |---|---|---|
 | Debian 13 instalado (BIOS) | Pacote pela metade, sem initramfs, `fstab` errado e GRUB vazio | Consertado com o `apt` do próprio sistema; o disco ligou sozinho; desfazer devolveu o original |
+| Proxmox VE 9.3 completo, sobre Debian 13, nos volumes do instalador (LVM-thin, BIOS) | Kernel sem initramfs, pacote do kernel pela metade e GRUB vazio | Consertado com as ferramentas do próprio Proxmox, com os discos das máquinas virtuais fechados; o disco ligou sozinho; desfazer devolveu o original |
 | FreeBSD 15.2 instalado (ZFS) | Kernel apagado e `pkg.conf` corrompido | Kernel recuperado de um snapshot e pacotes instalados com o `pkg`; o disco ligou sozinho; desfazer devolveu o original |
 | UFS simulado, como um pfSense antigo | Energia cortada durante uma gravação | `fsck_ffs` corrigiu e o `config.xml` foi preservado; desfazer devolveu o original |
 | Windows simulado (EFI e NTFS) | Arquivo de boot vazio e atualização pendente | Arquivos corrigidos; desfazer devolveu o original |

@@ -29,7 +29,12 @@ profile linia-oficina flags=(attach_disconnected,mediate_deleted) {
     deny "/@{ONDE}Documents and Settings/**" mrwklx,
     deny /@{ONDE}root/.** mrwklx,
 
+    # Discos e cópias de segurança de máquinas virtuais e contêineres (Proxmox e libvirt).
+    deny /@{ONDE}var/lib/vz/{images,private,dump}/** mrwklx,
+    deny /@{ONDE}var/lib/libvirt/images/** mrwklx,
+
     # Nem renomear a pasta, o que a tiraria do alcance das regras acima.
     deny /@{ONDE}{home,@home,Users,USERS}/ wl,
     deny "/@{ONDE}Documents and Settings/" wl,
+    deny /@{ONDE}var/lib/{vz,libvirt}/{,images/,private/,dump/} wl,
 }

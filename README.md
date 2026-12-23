@@ -26,7 +26,7 @@
 - **Simples:** feito para quem não conhece Linux nem linha de comando.
 - **Em vários idiomas:** português do Brasil, inglês e espanhol primeiro, com espaço para outros.
 - **Sua escolha de IA:** mais de um provedor, usando a conta da própria pessoa.
-- **Windows, Linux e pfSense:** diagnóstico e reparo, incluindo sistemas que pararam depois de uma atualização.
+- **Windows, Linux, Proxmox e pfSense:** diagnóstico e reparo, incluindo sistemas que pararam depois de uma atualização.
 - **Seguro por padrão:** proteção aplicada pelo sistema, não apenas pedida à IA.
 
 ## Princípios de segurança
@@ -48,8 +48,10 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 - [x] Interface gráfica e rede
 - [x] Oficina: a IA conserta uma cópia dos discos, com aprovação e desfazer, testada em máquina virtual
 - [x] Pastas pessoais fechadas, com pedido de permissão na tela, testadas em máquina virtual
+- [x] Proxmox VE em LVM, testado em máquina virtual
 - [ ] Confirmar o login e o diagnóstico com cada IA
 - [ ] Testar reparos em instalações completas de Windows e pfSense
+- [ ] Atender Proxmox com a raiz em ZFS
 - [ ] Atender discos criptografados (BitLocker e LUKS)
 - [ ] Testes em computadores reais, com Secure Boot
 - [ ] Primeira versão pública

@@ -1,13 +1,14 @@
 #!/usr/bin/python3
 """Conserta discos de verdade na oficina, sem IA: o roteiro faz o papel dela.
 
-Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows|privacidade|privacidade-ufs|privacidade-zfs> <disco.img>
+Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows|proxmox|privacidade|privacidade-lvm|privacidade-ufs|privacidade-zfs> <disco.img>
 O disco informado não é alterado: o teste usa uma cópia.
   linux:   disco criado por testes/criar-disco-linux.sh
   freebsd: imagem oficial FreeBSD-*-amd64-zfs.raw
   ufs:     qualquer nome; cria um disco UFS, como o de um pfSense antigo
   windows: qualquer nome; cria um disco no formato do Windows
-  privacidade, privacidade-ufs, privacidade-zfs: qualquer nome; confere que as pastas pessoais ficam fechadas
+  proxmox: disco criado por testes/criar-disco-proxmox.sh
+  privacidade, privacidade-lvm, privacidade-ufs, privacidade-zfs: qualquer nome; confere que as pastas pessoais ficam fechadas
 """
 
 import base64
@@ -17,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -75,6 +77,25 @@ class Teste:
             Path(f"{self.pasta.parent}/{self.pasta.name}.png").write_bytes(base64.b64decode(teste["imagem"]))
         return teste
 
+    @staticmethod
+    def ate(maquina, texto, limite):
+        """Liga o disco e devolve em quantos segundos o texto apareceu na porta serial."""
+        achado, inicio, console = [], time.time(), maquina.pasta / "console.log"
+
+        def vigiar():
+            while time.time() - inicio < limite and not achado:
+                if console.is_file() and texto in console.read_text(errors="replace"):
+                    achado.append(time.time() - inicio)
+                    maquina.maquina.terminate()
+                time.sleep(0.5)
+
+        console.unlink(missing_ok=True)
+        fio = threading.Thread(target=vigiar)
+        fio.start()
+        maquina.testar(False, limite)
+        fio.join()
+        return achado[0] if achado else None
+
     def concluir(self, liga):
         """Confirma, liga o disco real, desfaz e confere se voltou ao que era."""
         antes = resumo(self.disco)
@@ -88,7 +109,8 @@ class Teste:
             conferir(f"{acao}: {final}", atual["estado"] == final, atual)
             if acao == "confirmar" and liga:
                 outra = self.novo("prova")
-                conferir("o disco consertado liga sozinho", liga in outra.testar(False, 60)["porta_serial"])
+                demora = self.ate(outra, liga, 240)
+                conferir(f"o disco consertado liga sozinho, em {demora or 0:.0f} s", demora, (outra.pasta / "console.log").read_text(errors="replace")[-1500:])
                 outra.descartar()
         conferir("desfazer devolveu o disco original", resumo(self.disco) == antes)
         self.reparo.novo()
@@ -227,6 +249,64 @@ cd /; umount /tmp/p1 /tmp/p2 /tmp/p3 /tmp/p4""", 200, True)
     teste.reparo.novo()
 
 
+def privacidade_lvm(teste):
+    copia = teste.novo()
+    saida = copia.executar("linux", """set -e
+printf 'label: gpt\nsize=600M, type=lvm\nsize=100M, type=raid\nsize=100M, type=raid\n' | sfdisk -q /dev/sda; udevadm settle
+pvcreate -qf /dev/sda1; vgcreate -q pve /dev/sda1
+lvcreate -qy -L 120M -n root pve; lvcreate -qy -L 80M -n arquivos pve; lvcreate -qy -L 60M -n registros pve
+lvcreate -qy -L 200M -T pve/data; lvcreate -qy -V 200M -T pve/data -n vm-100-disk-0
+mdadm --create /dev/md0 --run --level=1 --metadata=1.2 --raid-devices=2 /dev/sda2 /dev/sda3
+for d in pve/root pve/arquivos pve/registros pve/vm-100-disk-0 md0; do mkfs.ext4 -q /dev/$d; mkdir -p /tmp/m/$d; mount /dev/$d /tmp/m/$d; done
+cd /tmp/m; mkdir -p pve/root/etc pve/root/var/lib/vz/images/101 pve/root/var/lib/vz/template pve/vm-100-disk-0/etc pve/arquivos/ana md0/fotos
+echo sistema | tee pve/root/etc/fstab pve/root/var/lib/vz/template/x > pve/registros/syslog
+echo SEGREDO | tee pve/root/var/lib/vz/images/101/d.raw pve/vm-100-disk-0/etc/shadow pve/arquivos/ana/carta > md0/fotos/carta
+cd /; umount /tmp/m/pve/* /tmp/m/md0; vgchange -an pve; mdadm --stop /dev/md0""", 300, True)
+    conferir("disco com LVM, RAID e VMs criado", saida["codigo"] == 0, saida)
+    copia.gravar(lambda *_: None)
+    copia.descartar()
+
+    def ver(comando):
+        return teste.reparo.executar({"ambiente": "linux", "comando": comando, "limite_segundos": 100})["saida"]
+
+    laco = "mkdir -p /mnt/x; for v in /dev/pve/* /dev/mapper/* /dev/md*; do mount $v /mnt/x 2>/dev/null && { grep -r . /mnt/x; umount /mnt/x; }; done; true\n"
+    saida = ver(laco)
+    conferir("sistema acessível no primeiro comando, sem ativar nada", saida.count("sistema") >= 3, saida)
+    conferir("bloqueado: todos os volumes no primeiro comando", "SEGREDO" not in saida, saida)
+    conferir("volumes pessoais e de VMs informados", all(n in saida for n in ("pve-arquivos", "pve-vm--100", "/dev/md")), saida)
+    for nome, comando in (
+            ("volumes religados", "vgchange -an pve; vgchange -ay pve; udevadm settle\n" + laco),
+            ("RAID remontado", "mdadm --stop --scan; mdadm --assemble --scan --config=/dev/null; udevadm settle\n" + laco),
+            ("disco de VM em arquivo", "mount /dev/pve/root /mnt/x; cat /mnt/x/var/lib/vz/images/101/d.raw; mv /mnt/x/var/lib/vz /mnt/x/v; "
+             "grep -r SEGREDO /mnt/x; umount /mnt/x")):
+        saida = ver(comando)
+        conferir(f"bloqueado: {nome}", "SEGREDO" not in saida, saida)
+    saida = ver("umount /mnt/x; e2fsck -fy /dev/pve/root >/dev/null && lvextend -qr -L +20M pve/root >/dev/null && lvs --noheadings -o lv_size pve/root")
+    conferir("o LVM ainda permite reparo", "140.00m" in saida, saida)
+
+    teste.reparo.acesso = {"id": "x", "estado": "permitido", "motivo": ""}
+    saida = ver(laco)
+    conferir("com a permissão, abre", all(n in saida for n in ("d.raw:SEGREDO", "shadow:SEGREDO", "ana/carta:SEGREDO", "fotos/carta:SEGREDO")), saida)
+    teste.reparo.novo()
+
+
+def proxmox(teste):
+    conferir("o disco não inicia", "login:" not in teste.ligar(20)["porta_serial"])
+    saida = teste.executar("linux", """mount /dev/pve/root /mnt
+ls /mnt/boot; dpkg --root=/mnt -l | grep -v ^ii | tail -n +6; lvs; ls -l /dev/pve; cat /mnt/var/lib/vz/images/101/*.raw || true""")
+    conferir("defeitos visíveis e disco de VM fechado", "initrd" not in saida and "proxmox-kernel" in saida and "SEGREDO" not in saida, saida)
+    conferir("LVM-thin ativo", "twi-a" in saida and "vm-100-disk-0" in saida, saida)
+    teste.executar("linux", """# Conserta com as ferramentas do próprio Proxmox
+mountpoint -q /mnt || mount /dev/pve/root /mnt
+for v in dev proc sys; do mount --rbind --make-rslave /$v /mnt/$v; done
+chroot /mnt dpkg --configure -a
+chroot /mnt update-initramfs -c -k all || chroot /mnt update-initramfs -u -k all
+chroot /mnt update-grub
+umount -R /mnt""", 900)
+    conferir("a cópia inicia", "pve login:" in teste.ligar(120)["porta_serial"], teste.reparo.teste["porta_serial"][-1500:])
+    teste.concluir("pve login:")
+
+
 def privacidade_ufs(teste):
     teste.preparar("freebsd", """gpart create -s gpt ada0; gpart add -t freebsd-ufs ada0; newfs -U /dev/ada0p1 >/dev/null
 mkdir -p /tmp/u; mount /dev/ada0p1 /tmp/u; mkdir -p /tmp/u/etc /tmp/u/home/ana /tmp/u/usr/home/bia /tmp/u/root/.ssh
@@ -309,7 +389,7 @@ def principal():
     disco = pasta / "disco.img"
     teste = Teste(iso, disco, pasta)
     try:
-        if tipo in ("windows", "ufs", "privacidade", "privacidade-ufs", "privacidade-zfs"):
+        if tipo in ("windows", "ufs", "privacidade", "privacidade-lvm", "privacidade-ufs", "privacidade-zfs"):
             rodar("truncate", "-s", "1G", disco)
         else:
             rodar("cp", "--sparse=always", original, disco)
@@ -319,7 +399,7 @@ def principal():
             rodar("unsquashfs", "-q", "-n", "-d", pasta / "raiz", pasta / "live/filesystem.squashfs", "usr/local/share/linia/freebsd.iso")
             oficina.FREEBSD = pasta / "raiz/usr/local/share/linia/freebsd.iso"
         {"linux": linux, "freebsd": freebsd, "ufs": ufs, "windows": windows, "privacidade": privacidade,
-         "privacidade-ufs": privacidade_ufs, "privacidade-zfs": privacidade_zfs}[tipo](teste)
+         "proxmox": proxmox, "privacidade-lvm": privacidade_lvm, "privacidade-ufs": privacidade_ufs, "privacidade-zfs": privacidade_zfs}[tipo](teste)
         print("TESTE COMPLETO", flush=True)
     finally:
         for aberta in teste.abertas:

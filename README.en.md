@@ -36,7 +36,7 @@ This protection has limits, such as personal data stored outside those folders. 
 - **Simple:** made for people who don't know Linux or the command line.
 - **Multilingual:** Brazilian Portuguese, English and Spanish first, with room for more.
 - **Your choice of AI:** more than one provider, using your own account.
-- **Windows, Linux and pfSense:** diagnosis and repair, including systems that stopped working after an update.
+- **Windows, Linux, Proxmox and pfSense:** diagnosis and repair, including systems that stopped working after an update.
 - **Safe by default:** protection enforced by the system, not just requested from the AI.
 
 ## Safety principles
@@ -58,8 +58,10 @@ An AI with access to someone's disks can cause data loss. LinIA must therefore f
 - [x] Graphical interface and networking
 - [x] Workshop: the AI repairs a copy of the disks, with approval and undo, tested in a virtual machine
 - [x] Closed personal folders, with an on-screen permission request, tested in a virtual machine
+- [x] Proxmox VE on LVM, tested in a virtual machine
 - [ ] Confirm sign-in and diagnosis with each AI
 - [ ] Test repairs on full Windows and pfSense installations
+- [ ] Support Proxmox with a ZFS root
 - [ ] Support encrypted disks (BitLocker and LUKS)
 - [ ] Tests on real computers, with Secure Boot
 - [ ] First public release

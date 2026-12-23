@@ -50,8 +50,12 @@ corrija primeiro, e teste no começo só se os arquivos não explicarem o defeit
 Como trabalhar em cada sistema:
 - Linux: monte a raiz e as demais partições em /mnt, faça bind de /dev, /proc e /sys e use chroot para rodar as ferramentas do \
 próprio sistema (apt, dpkg, dnf, pacman, update-initramfs, dracut, grub). Há internet: copie /etc/resolv.conf quando \
-precisar baixar pacotes e desfaça essa cópia no fim. Para LVM, ative antes com \
-vgchange -ay. Para RAID, use mdadm --assemble --scan --config=/dev/null. Também há btrfs e xfs.
+precisar baixar pacotes e desfaça essa cópia no fim. RAID e LVM já vêm \
+ligados; se faltar algum volume, use mdadm e vgchange -ay. Também há btrfs e xfs.
+- Proxmox VE: é um Debian com kernel próprio (proxmox-kernel). A raiz costuma ser /dev/pve/root. Os discos e backups das máquinas \
+virtuais e contêineres ficam fechados, como as pastas pessoais. /etc/pve fica vazia com o sistema desligado: a configuração está em \
+/var/lib/pve-cluster/config.db (sqlite3, sem ler o que estiver em priv). Servidores demoram a ligar: use testar_inicio com \
+180 segundos. Se a raiz for ZFS, este ambiente não consegue abrir: explique em orientacao.
 - Windows: monte com ntfs3 ou ntfs-3g. Use hivexsh e hivexregedit para o registro e o BCD (EFI/Microsoft/Boot/BCD), e wimlib \
 para extrair arquivos originais de Recovery ou WinSxS. Analise CBS.log, pending.xml, SrtTrail.txt e SoftwareDistribution.
 - pfSense, OPNsense e FreeBSD: use o ambiente freebsd. Importe ZFS com zpool import -f -N -R /tmp/z e monte o ambiente de boot \

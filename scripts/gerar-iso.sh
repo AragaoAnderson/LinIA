@@ -41,7 +41,7 @@ find auto config -type f -exec chmod 644 {} +
 chmod 755 auto/config config/hooks/normal/*.hook.* config/includes.chroot/usr/local/bin/* \
     config/includes.chroot/etc/initramfs-tools/hooks/linia \
     config/includes.chroot/usr/local/lib/linia/{servico,reparo,agente,mcp}.py \
-    config/includes.chroot/usr/local/lib/linia/{agente,atendente}.sh config/includes.chroot/usr/local/lib/linia/abrir/*
+    config/includes.chroot/usr/local/lib/linia/{agente,atendente,ocultar}.sh config/includes.chroot/usr/local/lib/linia/{abrir,fechado}/*
 echo "$VERSAO" > config/includes.chroot/etc/linia-versao
 install -D -m 644 "$RAIZ/interface/index.html" config/includes.chroot/usr/local/share/linia/index.html
 "$RAIZ/scripts/preparar-freebsd.sh" "$PWD/config/includes.chroot/usr/local/share/linia/freebsd.iso"

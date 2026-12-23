@@ -44,6 +44,7 @@ fdisk
 gdisk
 parted
 lvm2
+thin-provisioning-tools
 mdadm
 cryptsetup-bin
 grub-common

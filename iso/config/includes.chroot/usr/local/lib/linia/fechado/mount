@@ -1,0 +1,4 @@
+#!/bin/sh
+# Com as pastas pessoais fechadas, confere os volumes novos antes de cada montagem.
+[ $# -eq 0 ] || /usr/local/lib/linia/ocultar.sh ocultar
+exec /usr/bin/mount "$@"

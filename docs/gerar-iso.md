@@ -59,7 +59,10 @@ testes/testar-oficina.py dist/linia-*.iso linux /tmp/linux.img
 testes/testar-oficina.py dist/linia-*.iso freebsd FreeBSD-15.2-RELEASE-amd64-zfs.raw
 testes/testar-oficina.py dist/linia-*.iso ufs -
 testes/testar-oficina.py dist/linia-*.iso windows -
+testes/criar-disco-proxmox.sh /tmp/proxmox.img
+testes/testar-oficina.py dist/linia-*.iso proxmox /tmp/proxmox.img
 testes/testar-oficina.py dist/linia-*.iso privacidade -
+testes/testar-oficina.py dist/linia-*.iso privacidade-lvm -
 testes/testar-oficina.py dist/linia-*.iso privacidade-ufs -
 testes/testar-oficina.py dist/linia-*.iso privacidade-zfs -
 ```
