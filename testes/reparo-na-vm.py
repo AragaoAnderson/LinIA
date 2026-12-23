@@ -1,5 +1,5 @@
 """Roda como root dentro da ISO, em uma máquina virtual. Faz o papel da IA e o
-da pessoa, cada um com o próprio usuário. Chamado por testes/testar-reparo.sh."""
+da pessoa, cada um com o próprio usuário. Chamado por testes/testar-permissoes.sh."""
 
 import json
 import subprocess
@@ -9,7 +9,6 @@ from pathlib import Path
 
 sys.path.insert(0, "/usr/local/lib/linia")
 IA, TELA = "/run/linia-reparo/ia.sock", "/run/linia-reparo/tela.sock"
-WINDOWS = b"MZ arquivo de inicializacao" * 1000
 
 
 def rodar(*comando, certo=True):
@@ -32,41 +31,7 @@ def conferir(nome, certo, detalhe=""):
         raise SystemExit(1)
 
 
-def reparar(*acoes):
-    plano = pedir("linia-ia", IA, "propor_plano", achado="teste", causa="teste", acoes=list(acoes))
-    conferir("plano registrado", plano.get("registrado"), plano)
-    atual = pedir("linia", TELA, "ver")["plano"]
-    conferir("plano espera a decisão", atual["estado"] == "proposto", atual)
-    pedir("linia", TELA, "confirmar", id=atual["id"])
-    fim = time.time() + 400
-    while time.time() < fim:
-        atual = pedir("linia", TELA, "ver")["plano"]
-        if atual["estado"] != "executando":
-            break
-        time.sleep(1)
-    conferir("reparo concluído", atual["estado"] == "concluido", atual)
-
-
-def criar_windows():
-    """Partições no formato do Windows, com o arquivo de boot danificado."""
-    efi, sistema = (f"/dev/disk/by-partlabel/{n}" for n in ("EFI", "WINDOWS"))
-    rodar("mkfs.vfat", efi)
-    rodar("mkntfs", "-Q", "-F", sistema)
-    ponto = Path("/run/preparo")
-    ponto.mkdir()
-    for origem, tipo, arquivos in (
-        (efi, "vfat", {"EFI/Microsoft/Boot/BCD": b"bcd", "EFI/Microsoft/Boot/bootmgfw.efi": b""}),
-        (sistema, "ntfs3", {"Windows/System32/winload.efi": b"x", "Windows/Boot/EFI/bootmgfw.efi": WINDOWS,
-                            "Users/Ana/carta.txt": b"particular"})):
-        rodar("mount", "-t", tipo, origem, str(ponto))
-        for nome, dados in arquivos.items():
-            (ponto / nome).parent.mkdir(parents=True, exist_ok=True)
-            (ponto / nome).write_bytes(dados)
-        rodar("umount", str(ponto))
-
-
 def principal():
-    criar_windows()
     # Cria o usuário "linia". No boot normal, isso acontece sozinho.
     rodar("systemctl", "start", "live-config")
     rodar("systemctl", "start", "linia-reparo", "linia-agente")
@@ -79,7 +44,7 @@ def principal():
     conferir("agente responde à tela", estado.get("fase") == "parado", estado)
 
     for nome, usuario, canal, metodo in (
-            ("IA não acessa o canal da tela", "linia-ia", TELA, "ver"), ("tela não se passa pela IA", "linia", IA, "sistemas"),
+            ("IA não acessa o canal da tela", "linia-ia", TELA, "ver"), ("tela não se passa pela IA", "linia", IA, "inventario"),
             ("IA não confirma pelo próprio canal", "linia-ia", IA, "confirmar")):
         conferir(nome, "erro" in pedir(usuario, canal, metodo))
 
@@ -90,40 +55,54 @@ def principal():
         saida = rodar("runuser", "-u", usuario, "--", "curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
                       "-H", "X-LinIA: 1", "http://127.0.0.1:8377/api/plano", certo=False).stdout
         conferir(f"interface responde {codigo} para {usuario}", saida == codigo, saida)
+
+    disco = next(d["disco"] for d in pedir("linia-ia", IA, "inventario")["discos"] if d["gb"] > 1)
+    real = f"/dev/{disco}"
+    conferir("disco protegido pelo kernel", rodar("blockdev", "--getro", real).stdout.strip() == "1")
+    for usuario in ("linia-ia", "linia", "linia-oficina"):
+        conferir(f"{usuario} não lê o disco real", rodar("runuser", "-u", usuario, "--", "head", "-c1", real, certo=False).returncode)
+    antes = rodar("sha256sum", real).stdout
+
+    saida = pedir("linia-ia", IA, "executar", ambiente="linux", limite_segundos=200, comando=(
+        f"mount /dev/disk/by-id/ata-QEMU_HARDDISK_{disco}-part1 /mnt && echo linia > /mnt/etc/prova && cat /mnt/etc/shadow | head -2;"
+        "echo 'root:$6$abcd$efgh:1::'; curl -s -m 5 -o /dev/null -w 'interface=%{http_code}' http://10.0.2.2:8377/; umount /mnt"))
+    conferir("oficina abre dentro da ISO", saida.get("codigo") == 0, saida)
+    conferir("oficina não alcança a interface", servico.poll() is None and "interface=000" in saida["saida"], saida)
     servico.terminate()
+    conferir("senhas escondidas", "$6$" not in saida["saida"] and "[senha removida]" in saida["saida"], saida)
+    teste = pedir("linia-ia", IA, "testar_inicio", segundos=10, uefi=False)
+    conferir("teste devolve a tela", teste.get("imagem"), teste)
+    plano = pedir("linia-ia", IA, "propor_plano", achado="a", causa="b", etapas=["c"], risco="baixo")
+    conferir("plano registrado", plano.get("registrado"), plano)
+    conferir("disco real intacto antes da confirmação", rodar("sha256sum", real).stdout == antes)
 
-    sistemas = {s["tipo"]: s for s in pedir("linia-ia", IA, "sistemas")}
-    conferir("Linux e Windows identificados", {"linux", "windows"} <= set(sistemas), sistemas)
-    linux, windows = sistemas["linux"]["particao"], sistemas["windows"]["particao"]
-    for usuario in ("linia-ia", "linia"):
-        conferir(f"{usuario} não lê o disco", rodar("runuser", "-u", usuario, "--", "head", "-c1", f"/dev/{linux}", certo=False).returncode)
-    conferir("discos protegidos pelo kernel", rodar("blockdev", "--getro", f"/dev/{linux}").stdout.strip() == "1")
-    conferir("senhas bloqueadas", "erro" in pedir("linia-ia", IA, "ler", particao=linux, caminho="/etc/shadow"))
-    conferir("pasta pessoal bloqueada", "erro" in pedir("linia-ia", IA, "ler", particao=windows, caminho="/Users/Ana/carta.txt"))
+    atual = pedir("linia", TELA, "ver")["plano"]
+    for acao, final in (("confirmar", "concluido"), ("desfazer", "desfeito")):
+        conferir(f"IA não consegue {acao}", "erro" in pedir("linia-ia", IA, acao, id=atual["id"]))
+        pedir("linia", TELA, acao, id=atual["id"])
+        fim = time.time() + 200
+        while (atual := pedir("linia", TELA, "ver")["plano"])["estado"] in ("executando", "desfazendo") and time.time() < fim:
+            time.sleep(1)
+        conferir(f"pessoa consegue {acao}", atual["estado"] == final, atual)
+        rodar("blockdev", "--flushbufs", real)
+        conferir("disco real mudou" if final == "concluido" else "disco real voltou ao original",
+                 (rodar("sha256sum", real).stdout == antes) == (final == "desfeito"))
+    conferir("disco protegido de novo", rodar("blockdev", "--getro", real).stdout.strip() == "1")
 
-    boot = pedir("linia-ia", IA, "boot", particao=linux)
-    kernel = boot["kernels"][0]
-    conferir("falta de initramfs detectada", kernel["initramfs"] is None and kernel["modulos"], boot)
-    ausente = next(e for e in boot["fstab"] if not e["encontrado"])
-    raiz = next(e for e in boot["fstab"] if e["pasta"] == "/")
-    recusado = pedir("linia-ia", IA, "propor_plano", achado="a", causa="b",
-                     acoes=[{"acao": "linux_fstab", "particao": linux, "linha": raiz["linha"]}])
-    conferir("não desativa o disco do sistema", "erro" in recusado, recusado)
-
-    reparar({"acao": "verificar_ext", "particao": linux}, {"acao": "linux_fstab", "particao": linux, "linha": ausente["linha"]},
-            {"acao": "linux_initramfs", "particao": linux, "kernel": kernel["versao"]},
-            {"acao": "linux_grub", "particao": linux}, {"acao": "linux_menu", "particao": linux})
-    boot = pedir("linia-ia", IA, "boot", particao=linux)
-    conferir("Linux corrigido", boot["kernels"][0]["initramfs"] and kernel["versao"] in boot["grub"]["kernels_no_menu"]
-             and all(e["encontrado"] for e in boot["fstab"]), boot)
-
-    boot = pedir("linia-ia", IA, "boot", particao=windows)
-    efi = boot["particoes_efi"][0]
-    conferir("arquivo de boot vazio detectado", any("bootmgfw.efi (0 bytes)" in a for a in efi["arquivos"]), efi)
-    reparar({"acao": "verificar_ntfs", "particao": windows}, {"acao": "windows_boot", "particao": windows, "efi": efi["particao"]})
-    boot = pedir("linia-ia", IA, "boot", particao=windows)
-    conferir("boot do Windows restaurado", any(f"bootmgfw.efi ({len(WINDOWS)} bytes)" in a for a in boot["particoes_efi"][0]["arquivos"]), boot)
-    conferir("discos protegidos de novo", rodar("blockdev", "--getro", f"/dev/{linux}").stdout.strip() == "1")
+    # RAID do computador: nem o boot nem um disco que aparece depois podem montá-lo.
+    raid = next(d["disco"] for d in json.loads(rodar("lsblk", "--json", "-b", "-d", "-o", "NAME,SIZE").stdout.replace('"name"', '"disco"'))
+                ["blockdevices"] if d["size"] == 64 * 1024 * 1024)
+    rodar("blockdev", "--setrw", f"/dev/{raid}")
+    rodar("mdadm", "--create", "/dev/md9", "--run", "--level=1", "--raid-devices=2", f"/dev/{raid}", "missing")
+    rodar("mdadm", "--stop", "/dev/md9")
+    rodar("udevadm", "trigger", "--action=add", "--settle", f"/dev/{raid}")
+    conferir("RAID não é montado sozinho", "md" not in rodar("cat", "/proc/mdstat").stdout.split("\n", 1)[1], rodar("cat", "/proc/mdstat").stdout)
+    conferir("disco volta a ficar protegido ao aparecer", rodar("blockdev", "--getro", f"/dev/{raid}").stdout.strip() == "1")
+    rodar("sh", "-c", "unmkinitramfs /run/live/medium/live/initrd.img-* /tmp/inicial")
+    inicial = {p.name for p in Path("/tmp/inicial").rglob("*")}
+    conferir("proteção vale desde o início do boot", {"blockdev", "61-linia-protecao.rules", "vfat.ko.xz"} <= inicial, len(inicial))
+    conferir("RAID e LVM desligados no início do boot", not inicial & {"64-md-raid-assembly.rules", "69-lvm.rules"}
+             and not [p for nome in ("mdadm", "lvm") for p in Path("/tmp/inicial").rglob(f"sbin/{nome}")])
     print("TESTE COMPLETO", flush=True)
 
 

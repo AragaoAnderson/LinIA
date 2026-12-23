@@ -7,7 +7,9 @@ ExecStart=/usr/local/lib/linia/reparo.py
 Restart=on-failure
 RuntimeDirectory=linia-reparo
 PrivateMounts=yes
-PrivateNetwork=yes
+# A oficina baixa pacotes, mas não alcança a interface nem os logins locais.
+IPAddressDeny=localhost
+TimeoutStopSec=120
 
 [Install]
 WantedBy=multi-user.target

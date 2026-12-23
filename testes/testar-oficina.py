@@ -1,0 +1,212 @@
+#!/usr/bin/python3
+"""Conserta discos de verdade na oficina, sem IA: o roteiro faz o papel dela.
+
+Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows> <disco.img>
+O disco informado não é alterado: o teste usa uma cópia.
+  linux:   disco criado por testes/criar-disco-linux.sh
+  freebsd: imagem oficial FreeBSD-*-amd64-zfs.raw
+  ufs:     qualquer nome; cria um disco UFS, como o de um pfSense antigo
+  windows: qualquer nome; cria um disco no formato do Windows
+"""
+
+import base64
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "iso/config/includes.chroot/usr/local/lib/linia"))
+import oficina  # noqa: E402
+import reparo  # noqa: E402
+
+INICIO = time.time()
+BOOTMGFW = "MZ arquivo original do Windows"
+
+
+def conferir(nome, certo, detalhe=""):
+    print(f"[{time.time() - INICIO:5.0f} s] {'OK' if certo else 'FALHA'}: {nome}", flush=True)
+    if not certo:
+        raise SystemExit(f"{detalhe}")
+
+
+def rodar(*comando):
+    subprocess.run([str(c) for c in comando], check=True, stdin=subprocess.DEVNULL)
+
+
+def resumo(caminho):
+    with open(caminho, "rb") as arquivo:
+        return hashlib.file_digest(arquivo, "sha256").hexdigest()
+
+
+class Teste:
+    def __init__(self, iso, disco, pasta):
+        self.disco, self.pasta = disco, pasta
+        self.iso, self.abertas = iso, []
+        self.reparo = reparo.Reparo(self.novo)
+        self.liberados = []
+
+    def novo(self, pasta="copia"):
+        self.abertas.append(oficina.Oficina(self.pasta / pasta, {"sda": (str(self.disco), 512)}, self.iso))
+        return self.abertas[-1]
+
+    def executar(self, ambiente, comando, limite=300):
+        saida = self.reparo.executar({"ambiente": ambiente, "comando": "set -e\n" + comando, "limite_segundos": limite})
+        conferir("comando na oficina: " + comando.strip().splitlines()[0][:60], saida["codigo"] == 0, saida)
+        return saida["saida"]
+
+    def preparar(self, ambiente, comando):
+        """Estraga o disco de teste, usando a própria oficina."""
+        copia = self.novo()
+        saida = copia.executar(ambiente, "set -e\n" + comando, 200)
+        conferir("defeito criado", saida["codigo"] == 0, saida)
+        copia.gravar(lambda *_: None)
+        copia.descartar()
+
+    def ligar(self, segundos=60, uefi=False):
+        teste = self.reparo.testar_inicio({"segundos": segundos, "uefi": uefi})
+        if teste["imagem"]:
+            Path(f"{self.pasta.parent}/{self.pasta.name}.png").write_bytes(base64.b64decode(teste["imagem"]))
+        return teste
+
+    def concluir(self, liga):
+        """Confirma, liga o disco real, desfaz e confere se voltou ao que era."""
+        antes = resumo(self.disco)
+        self.reparo.propor_plano({"achado": "teste", "causa": "teste", "etapas": ["teste"], "risco": "baixo"})
+        plano = self.reparo.ver()["plano"]
+        conferir(f"plano pronto e disco intacto, {sum(plano['mudancas'].values()) / 1e6:.0f} MB a gravar", resumo(self.disco) == antes)
+        for acao, final in (("confirmar", "concluido"), ("desfazer", "desfeito")):
+            getattr(self.reparo, acao)({"id": plano["id"]})
+            while (atual := self.reparo.ver()["plano"])["estado"] in ("executando", "desfazendo"):
+                time.sleep(0.2)
+            conferir(f"{acao}: {final}", atual["estado"] == final, atual)
+            if acao == "confirmar" and liga:
+                outra = self.novo("prova")
+                conferir("o disco consertado liga sozinho", liga in outra.testar(False, 60)["porta_serial"])
+                outra.descartar()
+        conferir("desfazer devolveu o disco original", resumo(self.disco) == antes)
+        self.reparo.novo()
+
+
+def linux(teste):
+    conferir("o disco não inicia", "login:" not in teste.ligar(15)["porta_serial"])
+    estado = teste.executar("linux", "mount /dev/sda1 /mnt\nls /mnt/boot; grep -A2 '^Package: kmod$' /mnt/var/lib/dpkg/status; cat /mnt/etc/fstab")
+    conferir("defeitos visíveis", "half-installed" in estado and "initrd" not in estado and "dead-beef" in estado, estado)
+    teste.executar("linux", """# Conserta com o apt do próprio sistema
+mountpoint -q /mnt || mount /dev/sda1 /mnt
+for v in dev proc sys; do mount --rbind --make-rslave /$v /mnt/$v; done
+[ ! -e /mnt/etc/resolv.conf ] || mv /mnt/etc/resolv.conf /mnt/etc/resolv.conf.linia
+cp /etc/resolv.conf /mnt/etc/resolv.conf
+export DEBIAN_FRONTEND=noninteractive
+chroot /mnt apt-get update
+chroot /mnt apt-get install -y --reinstall kmod
+chroot /mnt dpkg --configure -a
+sed -i '/dead-beef/s/^/# /' /mnt/etc/fstab
+chroot /mnt update-initramfs -c -k all
+chroot /mnt update-grub
+rm /mnt/etc/resolv.conf
+[ ! -e /mnt/etc/resolv.conf.linia ] || mv /mnt/etc/resolv.conf.linia /mnt/etc/resolv.conf
+umount -R /mnt""", 900)
+    conferir("a cópia inicia", "teste login:" in teste.ligar(45)["porta_serial"])
+    teste.concluir("teste login:")
+
+
+def freebsd(teste):
+    montar = "zpool import -f -N -R /tmp/z zroot\nmkdir -p /tmp/z\nzfs mount zroot/ROOT/default\n"
+    teste.preparar("freebsd", montar + """cd /tmp/z/boot
+printf 'console="comconsole,vidconsole"\\nautoboot_delay="1"\\n' >> loader.conf
+zfs snapshot zroot/ROOT/default@antes
+rm kernel/kernel
+echo quebrado > /tmp/z/usr/local/etc/pkg.conf || true
+cd /; zpool export zroot""")
+    conferir("o disco não inicia", "login:" not in teste.ligar(30)["porta_serial"])
+    estado = teste.executar("freebsd", montar + "ls /tmp/z/boot/kernel | head -3; ls /tmp/z/boot/kernel/kernel || true; zfs list -t snapshot; freebsd-version -r /tmp/z || true")
+    conferir("kernel ausente e versão anterior encontrada", "No such file" in estado and "@antes" in estado, estado)
+    teste.executar("freebsd", """cp -p /tmp/z/.zfs/snapshot/antes/boot/kernel/kernel /tmp/z/boot/kernel/kernel
+mount -t devfs devfs /tmp/z/dev
+cp /etc/resolv.conf /tmp/z/etc/resolv.conf
+rm -f /tmp/z/usr/local/etc/pkg.conf
+chroot /tmp/z env ASSUME_ALWAYS_YES=yes pkg bootstrap -f
+chroot /tmp/z env ASSUME_ALWAYS_YES=yes pkg install -y pv
+umount /tmp/z/dev
+zpool export zroot""", 1200)
+    conferir("a cópia inicia", "login:" in teste.ligar(90)["porta_serial"], teste.reparo.teste["porta_serial"][-1500:])
+    teste.concluir("login:")
+
+
+def ufs(teste):
+    # Grava e corta a energia, sem desmontar.
+    copia = teste.novo()
+    saida = copia.executar("freebsd", """set -e
+gpart create -s gpt ada0; gpart add -t freebsd-ufs -l raiz ada0; newfs -U /dev/ada0p1 >/dev/null
+mkdir -p /tmp/u; mount /dev/ada0p1 /tmp/u; mkdir -p /tmp/u/cf/conf
+echo '<pfsense><version>23.3</version></pfsense>' > /tmp/u/cf/conf/config.xml
+fsync /tmp/u/cf/conf/config.xml /tmp/u/cf/conf /tmp/u/cf /tmp/u
+cp -R /etc /tmp/u/""", 200)
+    conferir("disco UFS criado", saida["codigo"] == 0, saida)
+    copia.matar()
+    copia.gravar(lambda *_: None)
+    copia.descartar()
+    estado = teste.executar("freebsd", "fsck_ffs -n /dev/ada0p1 || true; mkdir -p /tmp/u; mount /dev/ada0p1 /tmp/u || echo recusou")
+    conferir("sistema de arquivos com erros", any(t in estado for t in ("recusou", "INFORMATION BAD", "NOT CLEAN", "WRONG IN SUPERBLK")), estado)
+    lido = teste.executar("freebsd", """umount /tmp/u 2>/dev/null || true
+fsck_ffs -y /dev/ada0p1; mount /dev/ada0p1 /tmp/u
+cp -p /tmp/u/cf/conf/config.xml /tmp/u/cf/conf/config.xml.linia; cat /tmp/u/cf/conf/config.xml; umount /tmp/u; fsck_ffs -n /dev/ada0p1""")
+    conferir("config.xml preservado", "<pfsense>" in lido, lido)
+    teste.ligar(5)
+    teste.concluir("")
+
+
+def windows(teste):
+    teste.preparar("linux", f"""printf 'label: gpt\\nsize=100M, type=U\\ntype=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\\n' | sfdisk -q /dev/sda
+udevadm settle; mkfs.vfat /dev/sda1 >/dev/null; mkntfs -Q /dev/sda2 >/dev/null
+mkdir -p /tmp/e /tmp/w2; mount /dev/sda1 /tmp/e; mount -t ntfs3 /dev/sda2 /tmp/w2
+mkdir -p /tmp/e/EFI/Microsoft/Boot /tmp/w2/Windows/Boot/EFI /tmp/w2/Windows/WinSxS
+echo '{BOOTMGFW}' > /tmp/w2/Windows/Boot/EFI/bootmgfw.efi; : > /tmp/e/EFI/Microsoft/Boot/bootmgfw.efi
+echo '<pendente/>' > /tmp/w2/Windows/WinSxS/pending.xml""")
+    teste.executar("linux", """mkdir -p /tmp/e /tmp/w2; mount /dev/sda1 /tmp/e; mount -t ntfs3 /dev/sda2 /tmp/w2
+cp /tmp/w2/Windows/Boot/EFI/bootmgfw.efi /tmp/e/EFI/Microsoft/Boot/bootmgfw.efi
+mv /tmp/w2/Windows/WinSxS/pending.xml /tmp/w2/Windows/WinSxS/pending.xml.linia
+command -v hivexsh hivexregedit wimlib-imagex ntfsfix
+umount /tmp/e /tmp/w2; ntfsfix -d /dev/sda2""")
+    conferir("teste em UEFI mostra a tela", teste.ligar(20, uefi=True)["imagem"])
+    lido = teste.executar("linux", "mkdir -p /tmp/e; mount -r /dev/sda1 /tmp/e; cat /tmp/e/EFI/Microsoft/Boot/bootmgfw.efi; umount /tmp/e")
+    conferir("mudança continua na cópia depois do teste", BOOTMGFW in lido, lido)
+    teste.ligar(5, uefi=True)
+    teste.concluir("")
+
+
+def principal():
+    iso, tipo, original = sys.argv[1:4]
+    pasta = Path(os.environ.get("PASTA", tempfile.gettempdir())) / f"oficina-{tipo}"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True)
+    disco = pasta / "disco.img"
+    teste = Teste(iso, disco, pasta)
+    try:
+        if tipo in ("windows", "ufs"):
+            rodar("truncate", "-s", "1G", disco)
+        else:
+            rodar("cp", "--sparse=always", original, disco)
+        rodar("xorriso", "-osirrox", "on", "-indev", iso, "-extract", "/live", pasta / "live", "-abort_on", "NEVER", "-report_about", "FATAL")
+        os.environ["LINIA_NUCLEO"] = str(pasta / "live")
+        if not oficina.FREEBSD.is_file():
+            rodar("unsquashfs", "-q", "-n", "-d", pasta / "raiz", pasta / "live/filesystem.squashfs", "usr/local/share/linia/freebsd.iso")
+            oficina.FREEBSD = pasta / "raiz/usr/local/share/linia/freebsd.iso"
+        {"linux": linux, "freebsd": freebsd, "ufs": ufs, "windows": windows}[tipo](teste)
+        print("TESTE COMPLETO", flush=True)
+    finally:
+        for aberta in teste.abertas:
+            aberta.matar()
+        if "MANTER" not in os.environ:
+            rodar("chmod", "-R", "u+w", pasta)
+            shutil.rmtree(pasta, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    principal()

@@ -175,7 +175,7 @@ class Ligacao(unittest.TestCase):
         self.usar({})
         servico.decidir({"id": "a", "corrigir": True})
         servico.decidir({"id": "a", "corrigir": False})
-        self.assertEqual([p[1] for p in self.pedidos], ["confirmar", "recusar"])
+        self.assertEqual([p[1] for p in self.pedidos], ["confirmar", "novo"])
         for valor in (None, "sim", 1):
             with self.subTest(valor), self.assertRaises(servico.Erro):
                 servico.decidir({"id": "a", "corrigir": valor})

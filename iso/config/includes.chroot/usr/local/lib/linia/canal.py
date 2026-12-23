@@ -48,7 +48,7 @@ def atender(caminho, usuario, funcao, erro):
     return servidor
 
 
-def pedir(caminho, metodo, dados=None, limite=300):
+def pedir(caminho, metodo, dados=None, limite=2400):
     """Resposta do serviço. Levanta RuntimeError com o texto do erro."""
     with socket.socket(socket.AF_UNIX) as conexao:
         conexao.settimeout(limite)

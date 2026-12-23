@@ -32,7 +32,7 @@ LOGINS = {"claude.ai", "claude.com", "platform.claude.com", "auth.openai.com", "
 BSSID = re.compile(r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
 POLITICA = (
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-    "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    "connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 )
 
 
@@ -236,7 +236,8 @@ def diagnosticar(pedido):
 
 
 def parar(_):
-    return pedir(AGENTE, "parar")
+    pedir(AGENTE, "parar")
+    return pedir(REPARO, "novo")
 
 
 def plano():
@@ -246,13 +247,21 @@ def plano():
 def decidir(pedido):
     if not isinstance(pedido.get("corrigir"), bool):
         raise Erro("pedido_invalido")
-    return pedir(REPARO, "confirmar" if pedido["corrigir"] else "recusar", {"id": pedido.get("id")})
+    return pedir(REPARO, "confirmar", {"id": pedido.get("id")}) if pedido["corrigir"] else pedir(REPARO, "novo")
 
 
-LEITURAS = {"/api/estado": estado, "/api/redes": redes, "/api/ia": ia, "/api/plano": plano}
+def imagem():
+    return pedir(REPARO, "imagem")
+
+
+def desfazer(pedido):
+    return pedir(REPARO, "desfazer", {"id": pedido.get("id")})
+
+
+LEITURAS = {"/api/imagem": imagem, "/api/estado": estado, "/api/redes": redes, "/api/ia": ia, "/api/plano": plano}
 ACOES = {
     "/api/conectar": conectar, "/api/idioma": idioma, "/api/energia": energia, "/api/escolher": escolher,
-    "/api/entrar": entrar, "/api/diagnosticar": diagnosticar, "/api/parar": parar, "/api/decidir": decidir}
+    "/api/entrar": entrar, "/api/diagnosticar": diagnosticar, "/api/parar": parar, "/api/decidir": decidir, "/api/desfazer": desfazer}
 
 
 def dono(cliente, porta):

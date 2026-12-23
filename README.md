@@ -13,8 +13,9 @@
 2. Conecta à internet.
 3. Escolhe a IA e entra com a sua conta, ou usa um modelo gratuito.
 4. Pede para corrigir, com as suas palavras.
-5. A IA identifica o sistema, descobre o que está errado e apresenta um plano.
-6. Você escolhe corrigir ou não. Sem a sua confirmação, nada é alterado.
+5. A IA identifica o sistema, descobre o que está errado e conserta **uma cópia** do disco, feita na memória.
+6. A cópia é ligada para testar. Você vê o problema, o que foi corrigido e a tela do teste.
+7. Você escolhe corrigir ou não. Sem a sua confirmação, o disco não é alterado. Depois de corrigir, dá para desfazer até desligar.
 
 ## Objetivos
 
@@ -28,12 +29,12 @@
 
 Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o LinIA deve seguir estas regras:
 
-- O diagnóstico acontece com os discos em modo somente leitura.
-- As alterações são apresentadas em um plano claro e só começam depois da confirmação.
-- O que puder ser salvo antes de uma alteração é salvo.
+- A IA trabalha em uma cópia. O disco real fica protegido contra gravação.
+- As alterações são apresentadas em um plano claro e só são gravadas depois da confirmação.
+- O conteúdo original é guardado antes da gravação, para poder desfazer até desligar.
 - Todos os comandos executados ficam registrados.
 - Credenciais não são gravadas no pendrive, a menos que a pessoa peça.
-- A pessoa é avisada de que as informações analisadas são enviadas ao provedor de IA escolhido.
+- A pessoa é avisada de que a IA lê arquivos do sistema e de que essas informações vão para o provedor escolhido. O LinIA esconde as senhas que reconhece, mas esse filtro não é perfeito.
 
 ## Etapas
 
@@ -41,13 +42,14 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 - [ ] Confirmar com a Anthropic as condições para instalar o Claude Code
 - [x] Gerar a primeira ISO que inicializa em máquina virtual, com Secure Boot
 - [x] Interface gráfica e rede
-- [x] Serviço de diagnóstico somente leitura e primeiros reparos com aprovação, testados em máquina virtual
+- [x] Oficina: a IA conserta uma cópia dos discos, com aprovação e desfazer, testada em máquina virtual
 - [ ] Confirmar o login e o diagnóstico com cada IA
-- [ ] Ampliar os reparos de Windows e atender pfSense
+- [ ] Testar reparos em instalações completas de Windows e pfSense
+- [ ] Atender discos criptografados (BitLocker e LUKS)
 - [ ] Testes em computadores reais, com Secure Boot
 - [ ] Primeira versão pública
 
-A arquitetura e as decisões em aberto estão em [docs/arquitetura.md](docs/arquitetura.md). O que o LinIA já consegue reparar está na [decisão 0006](docs/decisoes/0006-diagnostico-e-reparo.md).
+A arquitetura e as decisões em aberto estão em [docs/arquitetura.md](docs/arquitetura.md). Como o reparo funciona, os limites e o que já foi testado estão na [decisão 0006](docs/decisoes/0006-diagnostico-e-reparo.md).
 
 Para gerar a ISO de teste, veja [docs/gerar-iso.md](docs/gerar-iso.md). O protótipo da interface está em [interface/index.html](interface/index.html).
 

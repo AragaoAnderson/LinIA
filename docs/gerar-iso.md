@@ -1,6 +1,6 @@
 # Como gerar e testar a ISO
 
-A ISO atual é uma versão de teste. Ela abre a interface em três idiomas, conecta à internet, instala a IA escolhida e faz os primeiros reparos. **Não use em um computador com dados importantes sem cópia.**
+A ISO atual é uma versão de teste. Ela abre a interface em três idiomas, conecta à internet, instala a IA escolhida e conserta uma cópia dos discos antes de gravar. **Não use em um computador com dados importantes sem cópia.**
 
 ## O que é preciso
 
@@ -9,7 +9,7 @@ A ISO atual é uma versão de teste. Ela abre a interface em três idiomas, cone
 - Cerca de 10 GB livres.
 
 ```sh
-apt install live-build qemu-system-x86 ovmf e2fsprogs debootstrap fdisk xorriso
+apt install live-build qemu-system-x86 qemu-utils ovmf e2fsprogs debootstrap fdisk xorriso squashfs-tools xz-utils curl python3
 ```
 
 ## Gerar
@@ -38,14 +38,25 @@ O teste liga a ISO como um pendrive e:
 - salva imagens de cada tela, para conferência visual;
 - falha se o disco interno da máquina virtual tiver mudado.
 
-## Testar um reparo
+## Testar os reparos
+
+Estes testes consertam discos de verdade na oficina, em cópias. Um roteiro faz o papel da IA.
 
 ```sh
 testes/criar-disco-linux.sh /tmp/linux.img
-testes/testar-reparo.sh dist/linia-*.iso /tmp/linux.img /tmp/teste-reparo
+testes/testar-oficina.py dist/linia-*.iso linux /tmp/linux.img
+testes/testar-oficina.py dist/linia-*.iso freebsd FreeBSD-15.2-RELEASE-amd64-zfs.raw
+testes/testar-oficina.py dist/linia-*.iso ufs -
+testes/testar-oficina.py dist/linia-*.iso windows -
 ```
 
-O primeiro comando cria um Debian que não inicia. O segundo liga a ISO, faz o papel da IA e o da pessoa, conserta o disco e depois liga o próprio disco para confirmar que o Linux voltou. Também confere as permissões e a restauração do boot do Windows em um disco simulado. Nenhuma IA é usada nesse teste.
+Cada um estraga o disco, confere o defeito, conserta a cópia, testa, grava, liga o disco consertado e desfaz. Os de UFS e Windows usam discos simulados, sem o sistema instalado.
+
+Para conferir, dentro da própria ISO, que a IA não alcança o disco real:
+
+```sh
+testes/testar-permissoes.sh dist/linia-*.iso /tmp/linux.img /tmp/teste-permissoes
+```
 
 ## Testar só a interface
 

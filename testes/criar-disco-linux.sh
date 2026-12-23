@@ -1,6 +1,6 @@
 #!/bin/bash
-# Cria um disco com Debian e defeitos comuns depois de uma atualização: kernel
-# sem initramfs, menu do GRUB sem o Linux e fstab com um disco que não existe.
+# Cria um disco com Debian e defeitos comuns depois de uma atualização: pacote
+# instalado pela metade, kernel sem initramfs, menu do GRUB sem o Linux e fstab com um disco que não existe.
 #
 # Uso (como root): testes/criar-disco-linux.sh <arquivo.img>
 set -euo pipefail
@@ -35,4 +35,7 @@ chroot "$PASTA" update-grub >> "$IMAGEM.log" 2>&1
 rm -f "$PASTA"/boot/initrd.img-*
 echo "UUID=00000000-dead-beef-0000-000000000000 /dados ext4 defaults 0 2" >> "$PASTA/etc/fstab"
 echo "# menu incompleto" > "$PASTA/boot/grub/grub.cfg"
+# O kmod ficou pela metade. Sem ele, não dá para recriar o initramfs.
+rm -f "$PASTA/usr/bin/kmod"
+sed -i '/^Package: kmod$/,/^$/s/^Status: .*/Status: install reinstreq half-installed/' "$PASTA/var/lib/dpkg/status"
 echo "disco pronto: $IMAGEM"

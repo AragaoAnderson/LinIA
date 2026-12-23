@@ -4,4 +4,12 @@ set -e
 
 useradd --system --create-home --home-dir /var/lib/linia-ia --shell /usr/sbin/nologin linia-ia
 chmod 700 /var/lib/linia-ia
+# Usuário das máquinas virtuais da oficina.
+useradd --system --no-create-home --shell /usr/sbin/nologin linia-oficina
 systemctl enable linia-reparo.service linia-agente.service
+
+# O LinIA nunca monta sozinho o RAID do computador: isso gravaria nos discos.
+# A oficina usa mdadm --assemble na cópia. O início do boot é tratado em
+# /etc/initramfs-tools/hooks/linia.
+ln -sf /dev/null /etc/udev/rules.d/64-md-raid-assembly.rules
+update-initramfs -u -k all

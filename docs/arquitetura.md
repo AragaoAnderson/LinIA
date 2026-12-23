@@ -1,6 +1,6 @@
 # Arquitetura
 
-Este documento registra o que já foi definido e o que ainda precisa ser decidido. A ISO de teste já tem a interface, o login nas IAs, o diagnóstico e os primeiros reparos.
+Este documento registra o que já foi definido e o que ainda precisa ser decidido. A ISO de teste já tem a interface, o login nas IAs e a oficina, onde a IA conserta uma cópia dos discos.
 
 ## Definido
 
@@ -22,9 +22,9 @@ A pessoa faz só três coisas: conecta à internet, entra na IA e pede para corr
    - sistema instalado (Windows, Linux, pfSense ou outro) e versão;
    - registros de erro, atualizações recentes e situação do boot;
    - causa provável do problema.
-5. A IA apresenta **um único plano**, em linguagem simples: o que encontrou, o que vai fazer e qual é o risco.
-6. A pessoa escolhe **Corrigir** ou **Não corrigir**. Se não corrigir, nada é alterado. Se corrigir, o LinIA faz o backup possível, executa o plano inteiro e confere o resultado.
-7. Se algo falhar, o LinIA para e oferece uma nova análise. Desfazer sozinho o que já foi feito ainda não está pronto.
+5. A IA corrige **uma cópia** dos discos, liga essa cópia para testar e mostra, em linguagem simples, o que encontrou, o que corrigiu e qual é o risco.
+6. A pessoa escolhe **Corrigir** ou **Não corrigir**. Se não corrigir, nada é alterado. Se corrigir, o LinIA guarda o conteúdo original, grava a correção e confere.
+7. Se a gravação falhar, o LinIA devolve o conteúdo original. A pessoa também pode desfazer até desligar.
 
 A pessoa só responde ao que não dá para descobrir sozinho. No futuro, segredos como a chave do BitLocker serão pedidos em uma tela do LinIA e não chegarão à IA.
 
@@ -33,16 +33,15 @@ A pessoa só responde ao que não dá para descobrir sozinho. No futuro, segredo
 A IA fica separada do acesso direto aos discos ([decisão 0006](decisoes/0006-diagnostico-e-reparo.md)):
 
 1. A IA roda com um usuário só dela, sem privilégios de administrador.
-2. Um serviço separado, com privilégios, oferece ações conhecidas via MCP, como listar discos ou reparar a inicialização.
-3. Ações de leitura são executadas diretamente.
-4. Ações que alteram algo vêm de uma lista fixa e só são executadas se fizerem parte do plano confirmado em uma tela do LinIA, fora do controle da IA.
-5. O serviço registra cada ação e faz backup quando possível.
+2. Um serviço separado, com privilégios, oferece via MCP uma oficina: uma máquina virtual com a cópia dos discos.
+3. Na oficina, a IA executa qualquer comando. Nada disso muda o disco real.
+4. As mudanças só são gravadas no disco real se a pessoa confirmar em uma tela do LinIA, fora do controle da IA.
+5. O serviço registra os comandos da IA e guarda o conteúdo original para desfazer.
 
 ## Em aberto
 
 | Tema | Pergunta | O que pesa na decisão |
 |---|---|---|
-| Reparos | Quais problemas atender depois dos primeiros? | Frequência do problema e risco de perda de dados |
 | BitLocker | Como lidar com discos criptografados? | A chave de recuperação não deve ser enviada à IA |
-| pfSense | Módulo ZFS ou mini FreeBSD em máquina virtual? | Secure Boot, licença, tamanho e suporte a UFS |
+| Memória | Como atender computadores com pouca memória? | A cópia e a IA ficam na memória, porque nada é gravado no pendrive |
 | Uso sem internet | Incluir um modelo local? | Tamanho da ISO e memória dos PCs mais antigos |

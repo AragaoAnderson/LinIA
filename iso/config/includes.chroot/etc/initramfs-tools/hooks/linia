@@ -1,0 +1,13 @@
+#!/bin/sh
+# Protege os discos do computador desde o início do boot: nada pode gravar neles,
+# e o RAID e os volumes LVM não são montados sozinhos.
+set -e
+[ "$1" != prereqs ] || exit 0
+# shellcheck source=/dev/null
+. /usr/share/initramfs-tools/hook-functions
+
+copy_exec /usr/sbin/blockdev
+cp /usr/lib/udev/rules.d/61-linia-protecao.rules "$DESTDIR/usr/lib/udev/rules.d/"
+rm -f "$DESTDIR/usr/sbin/mdadm" "$DESTDIR/usr/sbin/lvm" \
+    "$DESTDIR/usr/lib/udev/rules.d/64-md-raid-assembly.rules" "$DESTDIR/usr/lib/udev/rules.d/69-lvm.rules"
+rm -f "$DESTDIR"/scripts/*/mdadm "$DESTDIR"/scripts/*/lvm2

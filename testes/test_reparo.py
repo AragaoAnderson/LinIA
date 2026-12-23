@@ -1,9 +1,10 @@
 """Testes do reparo, do canal e do agente, sem discos reais nem internet."""
 
 import importlib
-import json
 import os
 import pwd
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -15,10 +16,9 @@ LIB = Path(__file__).resolve().parent.parent / "iso/config/includes.chroot/usr/l
 sys.path.insert(0, str(LIB))
 canal = importlib.import_module("canal")
 mcp = importlib.import_module("mcp")
+oficina = importlib.import_module("oficina")
 reparo = importlib.import_module("reparo")
 agente = importlib.import_module("agente")
-
-SHADOW = "root:$y$segredo:20000::::::"
 
 
 class Temporario(unittest.TestCase):
@@ -33,100 +33,183 @@ class Temporario(unittest.TestCase):
         self.addCleanup(troca.stop)
 
 
-class Leitura(Temporario):
+class Segredos(unittest.TestCase):
+    def test_remove_senhas_e_chaves(self):
+        for texto, segredo in (
+            ("root:$y$j9T$abc$DEF:20000::", "$y$j9T"), ("password = abc123", "abc123"), ("wpa_psk=xyz9", "xyz9"),
+            ("<bcrypt-hash>$2y$10$abc</bcrypt-hash>", "$2y$10"), ("<prv>LS0tLS1CRUdJTi</prv>", "LS0tLS1"),
+            ("<shared-secret>abc</shared-secret>", ">abc<"),
+            ("a\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3Blb\n-----END OPENSSH PRIVATE KEY-----\nz", "b3Blb"),
+            ("-----BEGIN RSA PRIVATE KEY-----\ncortada", "cortada"),
+        ):
+            with self.subTest(texto):
+                self.assertNotIn(segredo, reparo.limpar(texto))
+
+    def test_mantem_o_que_ajuda_no_diagnostico(self):
+        for texto in ("E: Unmet dependencies", "UUID=1b7c / ext4", "<version>23.3</version>", "$HOME $1", "Failed password for ana"):
+            self.assertEqual(reparo.limpar(texto), texto)
+
+
+@unittest.skipUnless(shutil.which("qemu-img"), "precisa do qemu-img")
+class Copia(Temporario):
+    """Gravação e volta, com um arquivo no lugar do disco."""
+
     def setUp(self):
         super().setUp()
-        self.raiz = self.pasta / "sda1"
-        for caminho, texto in {
-            "etc/shadow": SHADOW, "etc/fstab": "UUID=x / ext4 defaults 0 1\n", "home/ana/carta.txt": "oi",
-            "etc/app.conf": "usuario=ana\npassword = abc123\n", "Windows/System32/config/SAM": "x",
-            "usr/lib/ok": "certo", "cf/conf/config.xml": "<senha/>",
-        }.items():
-            (self.raiz / caminho).parent.mkdir(parents=True, exist_ok=True)
-            (self.raiz / caminho).write_text(texto)
-        self.trocar(reparo, "montar_leitura", lambda nome: self.raiz)
+        self.disco = self.pasta / "disco"
+        self.original = os.urandom(3 * 1024 * 1024) + bytes(5 * 1024 * 1024)
+        self.disco.write_bytes(self.original)
+        self.oficina = oficina.Oficina(self.pasta / "copia", {"sda": (str(self.disco), 512)}, "")
+        self.liberado = []
 
-    def ler(self, caminho):
-        return reparo.ler({"particao": "sda1", "caminho": caminho})["texto"]
+    def liberar(self, nome, gravar):
+        self.liberado.append((nome, gravar))
 
-    def test_bloqueia_senhas_e_arquivos_pessoais(self):
-        (self.raiz / "etc/atalho").symlink_to("/etc/shadow")
-        (self.raiz / "etc/casa").symlink_to("../home/ana")
-        for caminho in ("/etc/shadow", "etc/atalho", "etc/../etc/shadow", "home/ana/carta.txt", "etc/casa/carta.txt",
-                        "windows/system32/CONFIG/sam", "cf/conf/config.xml"):
-            with self.subTest(caminho), self.assertRaises(reparo.Erro):
-                self.ler(caminho)
+    def mudar(self, *comandos):
+        partes = [x for c in comandos for x in ("-c", c)]
+        subprocess.run(["qemu-io", "-f", "qcow2", *partes, self.oficina.camada("sda")], check=True, capture_output=True)
 
-    def test_links_nao_saem_do_disco(self):
-        (self.raiz / "fora").symlink_to("/../../../../usr/lib/ok")
-        self.assertEqual(self.ler("fora"), "certo")
-        (self.raiz / "circulo").symlink_to("circulo")
-        with self.assertRaises(reparo.Erro):
-            self.ler("circulo")
+    def test_grava_so_o_que_mudou_e_desfaz(self):
+        self.assertEqual(self.oficina.mudancas(), {})
+        self.mudar("write -P 7 1M 64k", "write -z 2M 128k", "write -P 9 7M 4k")
+        self.assertEqual(self.disco.read_bytes(), self.original)
+        self.assertEqual(set(self.oficina.mudancas()), {"sda"})
+        self.oficina.gravar(self.liberar)
+        esperado = bytearray(self.original)
+        esperado[1 << 20:(1 << 20) + 65536] = b"\x07" * 65536
+        esperado[2 << 20:(2 << 20) + 131072] = bytes(131072)
+        esperado[7 << 20:(7 << 20) + 4096] = b"\x09" * 4096
+        self.assertTrue(self.disco.read_bytes() == bytes(esperado))
+        self.assertEqual(self.liberado, [("sda", True), ("sda", False)])
+        self.oficina.desfazer(self.liberar)
+        self.assertTrue(self.disco.read_bytes() == self.original)
 
-    def test_remove_senhas_do_texto(self):
-        texto = self.ler("etc/app.conf")
-        self.assertIn("usuario=ana", texto)
-        self.assertNotIn("abc123", texto)
+    def test_falha_no_meio_devolve_o_original(self):
+        self.mudar("write -P 7 0 64k", "write -P 8 6M 64k")
+        gravar, vezes = os.pwrite, []
+
+        def falhar(*dados):
+            vezes.append(1)
+            if len(vezes) == 2:
+                raise OSError("disco com erro")
+            return gravar(*dados)
+
+        with mock.patch.object(oficina.os, "pwrite", falhar), self.assertRaises(oficina.Erro):
+            self.oficina.gravar(self.liberar)
+        self.assertTrue(self.disco.read_bytes() == self.original)
+        self.assertTrue(self.oficina.intacto)
+        self.assertEqual(self.liberado[-1], ("sda", False))
 
 
-class Planos(Temporario):
+class OficinaFalsa:
+    def __init__(self):
+        self.feitos, self.muda, self.falha, self.intacto = [], {}, "", True
+
+    def executar(self, ambiente, comando, limite):
+        self.muda = {"sda": 10} if comando == "conserta" else self.muda
+        return {"codigo": 0, "saida": "senha: abc"}
+
+    def testar(self, uefi, segundos):
+        return {"desligou_sozinho": False, "porta_serial": "login:", "imagem": "UE5H"}
+
+    def mudancas(self):
+        return self.muda
+
+    def gravar(self, liberar):
+        self.feitos.append("gravar")
+        if self.falha:
+            raise oficina.Erro(self.falha)
+
+    def desfazer(self, liberar):
+        self.feitos.append("desfazer")
+
+    def matar(self):
+        pass
+
+    def descartar(self):
+        self.feitos.append("descartar")
+
+
+class Planos(unittest.TestCase):
     def setUp(self):
-        super().setUp()
-        self.feitos = []
-        self.trocar(reparo, "ACOES", {
-            "boa": (("particao",), lambda d: None, lambda d: self.feitos.append(d["particao"]), 1),
-            "ruim": (("particao",), lambda d: None, self.quebrar, 2),
-            "negada": (("particao",), self.quebrar, lambda d: self.feitos.append("nunca"), 1)})
-        self.plano = reparo.Plano()
+        self.oficina = OficinaFalsa()
+        self.reparo = reparo.Reparo(lambda: self.oficina)
 
-    @staticmethod
-    def quebrar(_):
-        raise reparo.Erro("não deu")
+    def propor(self, *etapas):
+        self.reparo.propor_plano({"achado": "a", "causa": "b", "etapas": list(etapas), "risco": "baixo"})
+        return self.reparo.ver()["plano"]
 
-    def propor(self, *acoes):
-        self.plano.propor({"achado": "a", "causa": "b", "acoes": [{"acao": a, "particao": "sda1"} for a in acoes]})
-        return self.plano.ver()["plano"]
+    def consertar(self):
+        self.reparo.executar({"comando": "conserta"})
+        self.reparo.testar_inicio({})
+        return self.propor("consertei")
 
     def esperar(self):
         fim = time.time() + 5
-        while self.plano.ver()["plano"]["estado"] == "executando" and time.time() < fim:
+        while self.reparo.ver()["plano"]["estado"] in ("executando", "desfazendo") and time.time() < fim:
             time.sleep(0.01)
-        return self.plano.ver()["plano"]
+        return self.reparo.ver()["plano"]
 
-    def test_so_executa_depois_de_confirmar(self):
-        plano = self.propor("boa")
-        self.assertEqual((plano["estado"], self.feitos), ("proposto", []))
-        self.plano.confirmar({"id": plano["id"]})
+    def test_so_grava_depois_de_confirmar_e_desfaz(self):
+        plano = self.consertar()
+        self.assertEqual((plano["estado"], plano["imagem"], self.oficina.feitos), ("proposto", True, []))
+        self.reparo.confirmar({"id": plano["id"]})
         self.assertEqual(self.esperar()["estado"], "concluido")
-        self.assertEqual(self.feitos, ["sda1"])
         with self.assertRaises(reparo.Erro):
-            self.plano.confirmar({"id": plano["id"]})
+            self.reparo.confirmar({"id": plano["id"]})
+        self.reparo.desfazer({"id": plano["id"]})
+        self.assertEqual(self.esperar()["estado"], "desfeito")
+        self.assertEqual(self.oficina.feitos, ["gravar", "desfazer"])
 
-    def test_recusado_ou_trocado_nao_executa(self):
-        antigo = self.propor("boa")
-        novo = self.propor("boa", "boa")
-        with self.assertRaises(reparo.Erro):
-            self.plano.confirmar({"id": antigo["id"]})
-        self.plano.recusar({"id": novo["id"]})
-        with self.assertRaises(reparo.Erro):
-            self.plano.confirmar({"id": novo["id"]})
-        self.assertEqual(self.feitos, [])
+    def test_exige_mudanca_e_teste(self):
+        with self.assertRaisesRegex(reparo.Erro, "testar_inicio"):
+            self.propor("consertei")
+        self.reparo.testar_inicio({})
+        with self.assertRaisesRegex(reparo.Erro, "nada mudou"):
+            self.propor("consertei")
+        self.reparo.executar({"comando": "conserta"})
+        with self.assertRaisesRegex(reparo.Erro, "testar_inicio"):
+            self.propor("consertei")
 
-    def test_para_no_primeiro_erro(self):
-        plano = self.propor("boa", "ruim", "boa")
-        self.plano.confirmar({"id": plano["id"]})
+    def test_nada_muda_depois_do_plano(self):
+        self.consertar()
+        for funcao, dados in ((self.reparo.executar, {"comando": "outra"}), (self.reparo.testar_inicio, {})):
+            with self.assertRaises(reparo.Erro):
+                funcao(dados)
+
+    def test_recusado_nao_grava(self):
+        plano = self.consertar()
+        self.reparo.novo()
+        with self.assertRaises(reparo.Erro):
+            self.reparo.confirmar({"id": plano["id"]})
+        self.assertEqual(self.oficina.feitos, ["descartar"])
+
+    def test_sem_reparo_nao_pode_ser_confirmado(self):
+        plano = self.propor()
+        with self.assertRaises(reparo.Erro):
+            self.reparo.confirmar({"id": plano["id"]})
+
+    def test_mostra_a_falha(self):
+        plano = self.consertar()
+        self.oficina.falha = "sem memória"
+        self.reparo.confirmar({"id": plano["id"]})
         fim = self.esperar()
-        self.assertEqual([a["estado"] for a in fim["acoes"]], ["feito", "falhou", "aguardando"])
-        self.assertEqual((fim["estado"], fim["erro"]), ("falhou", "não deu"))
+        self.assertEqual((fim["estado"], fim["erro"], fim["intacto"]), ("falhou", "sem memória", True))
 
-    def test_recusa_acoes_fora_da_lista(self):
-        for acoes in (["rm -rf /"], ["negada"], [None]):
-            with self.subTest(acoes), self.assertRaises(reparo.Erro):
-                self.propor(*acoes)
+    def test_disco_incompleto_so_aceita_desfazer(self):
+        plano = self.consertar()
+        self.oficina.falha, self.oficina.intacto = "disco com erro", False
+        self.reparo.confirmar({"id": plano["id"]})
+        self.assertFalse(self.esperar()["intacto"])
+        with self.assertRaises(reparo.Erro):
+            self.reparo.novo()
+        self.assertNotIn("descartar", self.oficina.feitos)
+        self.oficina.intacto = True
+        self.reparo.desfazer({"id": plano["id"]})
+        self.assertEqual(self.esperar()["estado"], "desfeito")
 
     def test_ia_nao_confirma(self):
-        for metodo in ("confirmar", "recusar", "novo", "ver"):
+        for metodo in ("confirmar", "desfazer", "novo", "ver", "imagem", "rodar"):
             with self.subTest(metodo), self.assertRaises(reparo.Erro):
                 reparo.atender_ia(metodo, {})
 
@@ -148,10 +231,12 @@ class Canal(Temporario):
                         canal.pedir(caminho, "x")
 
     def test_mcp_oferece_so_o_que_existe(self):
-        self.assertEqual({f["name"] for f in mcp.FERRAMENTAS}, set(reparo.CONSULTAS))
-        plano = next(f for f in mcp.FERRAMENTAS if f["name"] == "propor_plano")
-        acoes = plano["inputSchema"]["properties"]["acoes"]["items"]["properties"]["acao"]["enum"]
-        self.assertEqual(set(acoes), set(reparo.ACOES))
+        self.assertEqual({f["name"] for f in mcp.FERRAMENTAS}, set(reparo.DA_IA))
+
+    def test_mcp_separa_a_imagem(self):
+        with mock.patch.object(mcp.canal, "pedir", lambda *a: {"porta_serial": "ok", "imagem": "UE5H"}):
+            texto, imagem = mcp.chamar({"name": "testar_inicio"})["content"]
+        self.assertEqual((texto["text"], imagem["data"]), ("porta_serial: ok", "UE5H"))
 
 
 class Agente(Temporario):

@@ -1,7 +1,7 @@
 # 0003: sistemas que o LinIA deve reparar
 
 - **Data:** 22/12/2026
-- **Situação:** escopo aceito, com a solução técnica para pfSense em aberto
+- **Situação:** aceita. A solução para pfSense é a opção 2, detalhada na [decisão 0006](0006-diagnostico-e-reparo.md)
 
 ## Decisão
 
@@ -36,11 +36,11 @@ O caso típico é o computador que parou de iniciar depois de uma atualização.
 2. **Mini FreeBSD em máquina virtual dentro do LinIA:** usa as ferramentas nativas para ZFS e UFS e não depende do Secure Boot. Aumenta a ISO e o consumo de memória.
 3. **Assistência a partir de outro computador:** o LinIA se conecta ao firewall por cabo serial ou SSH. Atende equipamentos sem vídeo e ARM.
 
-A preferência inicial é testar a opção 2 e deixar a 3 para depois.
+A opção 2 foi escolhida. A 3 fica para depois.
 
 ## Consequências
 
-- O serviço de reparo terá um módulo por sistema, com as mesmas regras de aprovação e registro.
+- Todos os sistemas usam a mesma oficina, com as mesmas regras de aprovação e registro.
 - A identificação do sistema instalado vem antes de qualquer sugestão de reparo.
 - `config.xml` do pfSense contém senhas, chaves e certificados. A IA não deve receber esse arquivo sem que os segredos sejam removidos.
 

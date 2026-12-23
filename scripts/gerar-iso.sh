@@ -33,14 +33,17 @@ if [ -d config ]; then
     rm -rf auto config
 fi
 cp -r "$RAIZ/iso/auto" "$RAIZ/iso/config" .
+find config -name __pycache__ -prune -exec rm -r {} +
 # Permissões fixas: em uma pasta do Windows, tudo aparece liberado para escrita.
 find auto config -type d -exec chmod 755 {} +
 find auto config -type f -exec chmod 644 {} +
 chmod 755 auto/config config/hooks/normal/*.hook.* config/includes.chroot/usr/local/bin/* \
+    config/includes.chroot/etc/initramfs-tools/hooks/linia \
     config/includes.chroot/usr/local/lib/linia/{servico,reparo,agente,mcp}.py \
-    config/includes.chroot/usr/local/lib/linia/agente.sh config/includes.chroot/usr/local/lib/linia/abrir/*
+    config/includes.chroot/usr/local/lib/linia/{agente,atendente}.sh config/includes.chroot/usr/local/lib/linia/abrir/*
 echo "$VERSAO" > config/includes.chroot/etc/linia-versao
 install -D -m 644 "$RAIZ/interface/index.html" config/includes.chroot/usr/local/share/linia/index.html
+"$RAIZ/scripts/preparar-freebsd.sh" "$PWD/config/includes.chroot/usr/local/share/linia/freebsd.iso"
 
 # NIVEL=3 gera mais rápido, com uma ISO um pouco maior. Útil para testes.
 lb config --chroot-squashfs-compression-level "${NIVEL:-15}"

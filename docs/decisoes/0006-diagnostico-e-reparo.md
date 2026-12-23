@@ -1,45 +1,48 @@
-# 0006: diagnóstico e reparo com permissões separadas
+# 0006: diagnóstico e reparo em uma cópia, com permissões separadas
 
 - **Data:** 22/12/2026
-- **Situação:** aceita e testada em máquina virtual, ainda sem uma IA real
+- **Situação:** aceita. Substitui a primeira versão, que tinha uma lista fixa de oito reparos
+
+## Problema
+
+O LinIA precisa consertar qualquer sistema: Windows, Ubuntu, Debian, pfSense e outros. Uma lista fixa de reparos nunca cobriria todos os casos. Dar à IA comandos livres no disco real seria perigoso.
 
 ## Decisão
 
-Três serviços, cada um com o seu usuário:
+A IA trabalha com liberdade total, mas em uma **cópia**. O disco real só muda depois da confirmação da pessoa.
+
+1. Cada disco ganha uma camada na memória, que guarda só o que mudar. O disco real serve de base e fica protegido contra gravação pelo kernel.
+2. A **oficina** é uma máquina virtual com essa cópia. Nela a IA executa qualquer comando como root, em um de dois ambientes:
+   - **linux:** o próprio LinIA, com ferramentas para Linux e Windows;
+   - **freebsd:** a imagem oficial mínima do FreeBSD, para pfSense, OPNsense e parecidos.
+3. A IA liga a cópia em `testar_inicio` e vê a tela do sistema. O LinIA só aceita um plano se esse teste foi feito depois da última mudança.
+4. A pessoa vê o problema, o que foi corrigido e a foto do teste. Depois escolhe **Corrigir** ou **Não corrigir**.
+5. Ao confirmar, o LinIA guarda o conteúdo original dos trechos que mudaram, grava e confere. Se a gravação falhar, devolve o original. A pessoa também pode desfazer até desligar.
+
+## Por que o FreeBSD vai junto
+
+O pfSense é feito sobre o FreeBSD. O `pkg` e os outros programas dele não rodam no Linux. Além disso, o Linux não grava com segurança em UFS, e o módulo ZFS não carrega com o Secure Boot ligado. A imagem ocupa cerca de 530 MB antes da compactação e só é usada nesses casos.
+
+## Quem pode o quê
 
 | Serviço | Usuário | Pode | Não pode |
 |---|---|---|---|
 | Interface (`servico.py`) | `linia` | Mostrar o plano e enviar a decisão da pessoa | Abrir discos ou se passar pela IA |
 | Agente (`agente.py`) | `linia-ia` | Baixar, abrir o login e executar a ferramenta oficial da IA | Abrir discos, ver a tela ou confirmar planos |
-| Reparo (`reparo.py`) | `root` | Ler os discos e executar o plano confirmado | Acessar a internet |
+| Reparo (`reparo.py`, `oficina.py`) | `root` | Criar a cópia e gravar o plano confirmado | Alcançar os serviços locais pela rede |
+| Máquina virtual | `linia-oficina` | Usar a cópia e a internet | Gravar no disco real |
 
-O reparo atende em dois canais. O da IA só lê e propõe. O da tela só mostra, confirma ou recusa. O sistema informa qual usuário está do outro lado, e os demais são recusados. A página da interface faz a mesma conferência, para que a IA não confirme um plano por ela.
+O reparo atende em dois canais, um para a IA e outro para a tela, e o sistema informa qual usuário está do outro lado. A página da interface faz a mesma conferência.
 
-## Leitura
+O RAID e os volumes LVM do computador não são ativados pelo pendrive, porque isso poderia gravar nos discos. A IA os ativa na cópia. A proteção contra gravação vale desde o início do boot.
 
-- Todos os discos ficam protegidos contra gravação pelo kernel, exceto durante um reparo confirmado.
-- A IA usa sete ferramentas via MCP: `inventario`, `sistemas`, `boot`, `registros`, `listar`, `ler` e `propor_plano`.
-- Pastas pessoais e arquivos conhecidos de senhas ou chaves são bloqueados. Isso inclui `shadow`, `SAM` e o `config.xml` do pfSense.
-- Valores depois de palavras como `password` e `token` são removidos dos textos. Esse filtro reduz o risco, mas não reconhece todo segredo possível.
+## Privacidade
 
-## Reparo
+Com comandos livres, a IA pode ler qualquer arquivo não criptografado do computador, e o que ela lê vai para o provedor escolhido.
 
-A IA não envia comandos. Ela escolhe ações de uma lista fixa, e o serviço confere cada parâmetro ao propor e de novo ao executar:
-
-| Ação | O que faz | Cópia antes de mudar |
-|---|---|---|
-| `linux_initramfs` | Recria o initramfs de um kernel | Sim |
-| `linux_menu` | Recria o menu do GRUB | Sim |
-| `linux_grub` | Reinstala o GRUB no disco | Não |
-| `linux_pacotes` | Conclui pacotes interrompidos no Debian e derivados | Só do estado dos pacotes |
-| `linux_fstab` | Desativa uma linha cujo disco não existe | Sim |
-| `verificar_ext` | Corrige erros de ext2, ext3 e ext4 | Não |
-| `verificar_ntfs` | Corrige erros simples de NTFS | Não |
-| `windows_boot` | Restaura os arquivos `.efi` do Windows | Sim |
-
-- As cópias ficam no próprio disco, em `/var/lib/linia` no Linux e em `EFI/linia-copia` no Windows.
-- O serviço para no primeiro erro. Ele ainda não desfaz sozinho o que já foi feito.
-- As etapas mostradas na tela são textos do LinIA. O achado e a causa são escritos pela IA.
+- Ela é instruída a não abrir documentos pessoais, mas isso é uma instrução, não um bloqueio.
+- O LinIA esconde senhas, hashes e chaves privadas em formatos conhecidos. Esse filtro não reconhece todo segredo possível.
+- A tela de escolha da IA avisa que arquivos do sistema serão lidos.
 
 ## Login
 
@@ -47,8 +50,29 @@ A ferramenta oficial informa o endereço de login, e a interface o abre em outra
 
 ## Limites atuais
 
-- Ainda sem suporte a BitLocker, LUKS, LVM, RAID e BCD ausente ou danificado no Windows.
-- pfSense e FreeBSD são reconhecidos pelo formato do disco, sem diagnóstico nem reparo.
-- `linux_grub` usa o `grub-install`, então não atende Fedora e derivados com UEFI.
-- Nos modelos gratuitos, o LinIA só usa aqueles cujo provedor, segundo o OpenCode, não treina com os dados. A lista fica em `agente.py` e precisa ser revista. O limite de uso pode impedir o diagnóstico.
-- Cada ferramenta de IA ocupa cerca de 300 MB na memória, porque nada é gravado no pendrive.
+- **Discos criptografados** (BitLocker, LUKS): ainda não há uma tela para a pessoa digitar a chave.
+- **Memória:** a cópia, a máquina virtual e a IA ficam na memória. O recomendado é ter 8 GB; com menos de 4 GB, pode não funcionar. Mudanças maiores que a memória livre não cabem.
+- **Processador sem virtualização**, ou com ela desligada na BIOS: funciona, mas fica muito lento.
+- **Pacotes do FreeBSD:** o `pkg` levou de 11 a 18 minutos nos testes, por causa do tamanho do catálogo.
+- **Lista de boot da placa-mãe (UEFI):** a oficina não a altera. A IA apenas orienta.
+- **Teste de inicialização:** acontece em um computador virtual. Um defeito ligado à placa de vídeo ou a outro equipamento pode não aparecer.
+- **Processadores ARM e firewalls sem vídeo:** não atendidos.
+- **Até cinco discos** por computador.
+- **Modelos gratuitos:** só são usados aqueles cujo provedor, segundo o OpenCode, não treina com os dados. A lista fica em `agente.py`. O limite de uso é baixo e, nos nossos testes, impediu o diagnóstico.
+
+## O que foi testado
+
+Tudo em máquina virtual, com um roteiro no papel da IA.
+
+| Disco | Defeito | Resultado |
+|---|---|---|
+| Debian 13 instalado (BIOS) | Pacote pela metade, sem initramfs, `fstab` errado e GRUB vazio | Consertado com o `apt` do próprio sistema; o disco ligou sozinho; desfazer devolveu o original |
+| FreeBSD 15.2 instalado (ZFS) | Kernel apagado e `pkg.conf` corrompido | Kernel recuperado de um snapshot e pacotes instalados com o `pkg`; o disco ligou sozinho; desfazer devolveu o original |
+| UFS simulado, como um pfSense antigo | Energia cortada durante uma gravação | `fsck_ffs` corrigiu e o `config.xml` foi preservado; desfazer devolveu o original |
+| Windows simulado (EFI e NTFS) | Arquivo de boot vazio e atualização pendente | Arquivos corrigidos; desfazer devolveu o original |
+
+Um disco com RAID, LVM e XFS também abriu e pôde ser lido na oficina.
+
+Dentro da própria ISO, com os serviços e usuários reais, o teste confirmou que a IA não lê o disco real, não confirma nem desfaz um plano, e que a pessoa consegue os dois.
+
+**Ainda não testado:** diagnóstico feito por uma IA real, Windows e pfSense instalados por completo e computadores reais.

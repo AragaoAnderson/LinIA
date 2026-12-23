@@ -24,12 +24,47 @@ fonts-inter
 python3
 procps
 
-# Diagnóstico e reparo
+# Oficina: máquina virtual com a cópia dos discos
+qemu-system-x86
+qemu-utils
+ovmf
+seabios
+
+# Comprime a memória: a cópia dos discos fica nela
+systemd-zram-generator
+
+# Ferramentas de reparo usadas dentro da oficina
 smartmontools
 e2fsprogs
-ntfs-3g
+btrfs-progs
+xfsprogs
+f2fs-tools
 dosfstools
+exfatprogs
+ntfs-3g
+fdisk
+gdisk
+parted
+lvm2
+mdadm
+cryptsetup-bin
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
 efibootmgr
+libhivex-bin
+libwin-hivex-perl
+wimtools
+cabextract
+sqlite3
+file
+less
+nano-tiny
+xxd
+rsync
+xz-utils
+binutils
 
 # Exigidos pelas ferramentas de IA
 gnome-keyring
