@@ -8,7 +8,7 @@
 O LinIA deve diagnosticar e reparar:
 
 1. **Windows**
-2. **Linux**, incluindo servidores Proxmox VE instalados em LVM
+2. **Linux**, incluindo servidores Proxmox VE, em LVM ou ZFS
 3. **Sistemas baseados em FreeBSD**, como pfSense e OPNsense
 
 O caso típico é o computador que parou de iniciar depois de uma atualização.
@@ -19,7 +19,7 @@ O caso típico é o computador que parou de iniciar depois de uma atualização.
 |---|---|---|
 | Windows | Não inicia depois de uma atualização | Recuperar os arquivos de boot e desfazer atualizações pendentes |
 | Linux | Kernel ou GRUB quebrado depois de uma atualização | Voltar ao kernel anterior, reinstalar o GRUB, concluir pacotes interrompidos |
-| Proxmox VE (LVM-thin) | Kernel ou GRUB quebrado depois de uma atualização | Recriar o initramfs, concluir pacotes interrompidos e refazer o menu do GRUB, sem abrir os discos das máquinas virtuais |
+| Proxmox VE (LVM-thin ou ZFS) | Kernel ou GRUB quebrado depois de uma atualização | Recriar o initramfs, concluir pacotes interrompidos e refazer o boot, sem abrir os discos das máquinas virtuais |
 | pfSense com ZFS | Não inicia depois de uma atualização | Voltar ao ambiente de boot anterior |
 | pfSense com UFS | Não inicia ou perdeu a configuração | Copiar o `config.xml` para reinstalar e restaurar |
 | Todos | Disco com defeito | Avisar e copiar os dados antes de qualquer reparo |
@@ -37,7 +37,7 @@ O caso típico é o computador que parou de iniciar depois de uma atualização.
 2. **Mini FreeBSD em máquina virtual dentro do LinIA:** usa as ferramentas nativas para ZFS e UFS e não depende do Secure Boot. Aumenta a ISO e o consumo de memória.
 3. **Assistência a partir de outro computador:** o LinIA se conecta ao firewall por cabo serial ou SSH. Atende equipamentos sem vídeo e ARM.
 
-A opção 2 foi escolhida. A 3 fica para depois.
+A opção 2 foi escolhida para o FreeBSD. A 1 foi adotada depois, só para Linux com a raiz em ZFS e só dentro da oficina, onde o Secure Boot não interfere ([decisão 0008](0008-discos-criptografados-e-zfs.md)). A 3 fica para depois.
 
 ## Consequências
 

@@ -3,6 +3,7 @@
 #
 # Uso: scripts/gerar-iso.sh [pasta de trabalho]
 #   IAS=livres deixa de fora as ferramentas de IA que não têm licença livre.
+#   ZFS=nao deixa de fora o módulo ZFS, cuja distribuição já compilado é discutida.
 set -euo pipefail
 
 RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -41,11 +42,13 @@ find auto config -type f -exec chmod 644 {} +
 chmod 755 auto/config config/hooks/normal/*.hook.* config/includes.chroot/usr/local/bin/* \
     config/includes.chroot/etc/initramfs-tools/hooks/linia \
     config/includes.chroot/usr/local/lib/linia/{servico,reparo,agente,mcp}.py \
-    config/includes.chroot/usr/local/lib/linia/{agente,atendente,ocultar}.sh config/includes.chroot/usr/local/lib/linia/{abrir,fechado}/*
+    config/includes.chroot/usr/local/lib/linia/{agente,atendente,ocultar,cifra}.sh config/includes.chroot/usr/local/lib/linia/{abrir,fechado}/*
 echo "$VERSAO" > config/includes.chroot/etc/linia-versao
 install -D -m 644 "$RAIZ/interface/index.html" config/includes.chroot/usr/local/share/linia/index.html
 "$RAIZ/scripts/preparar-freebsd.sh" "$PWD/config/includes.chroot/usr/local/share/linia/freebsd.iso"
 "$RAIZ/scripts/preparar-ias.sh" "$PWD/config/includes.chroot/opt/linia-ia" "${IAS:-todas}"
+
+[ "${ZFS:-sim}" = sim ] || rm config/hooks/normal/1200-linia-zfs.hook.chroot
 
 # NIVEL=3 gera mais rápido, com uma ISO um pouco maior. Útil para testes.
 lb config --chroot-squashfs-compression-level "${NIVEL:-15}"
@@ -58,4 +61,7 @@ sha256sum "$ISO" > "$ISO.sha256"
 echo "ISO gerada: dist/$ISO"
 if [ "${IAS:-todas}" = todas ]; then
     echo "Ela inclui programas proprietários. Antes de distribuir, veja docs/decisoes/0002-login-e-agentes.md."
+fi
+if [ "${ZFS:-sim}" = sim ]; then
+    echo "Ela inclui o módulo ZFS compilado. Antes de distribuir, veja docs/decisoes/0008-discos-criptografados-e-zfs.md."
 fi

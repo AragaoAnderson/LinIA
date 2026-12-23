@@ -21,7 +21,7 @@ A IA trabalha com liberdade total, mas em uma **cópia**. O disco real só muda 
 
 ## Por que o FreeBSD vai junto
 
-O pfSense é feito sobre o FreeBSD. O `pkg` e os outros programas dele não rodam no Linux. Além disso, o Linux não grava com segurança em UFS, e o módulo ZFS não carrega com o Secure Boot ligado. A imagem ocupa cerca de 530 MB antes da compactação e só é usada nesses casos.
+O pfSense é feito sobre o FreeBSD. O `pkg` e os outros programas dele não rodam no Linux. Além disso, o Linux não grava com segurança em UFS. A imagem ocupa cerca de 530 MB antes da compactação e só é usada nesses casos.
 
 ## Quem pode o quê
 
@@ -50,7 +50,7 @@ A ferramenta oficial informa o endereço de login, e a interface o abre em outra
 
 ## Limites atuais
 
-- **Discos criptografados** (BitLocker, LUKS): ainda não há uma tela para a pessoa digitar a chave.
+- **Discos criptografados** (BitLocker, LUKS): a pessoa digita a chave em uma tela do LinIA, e o teste de inicialização para no pedido de senha. Os detalhes estão na [decisão 0008](0008-discos-criptografados-e-zfs.md).
 - **Memória:** a cópia, a máquina virtual e a IA ficam na memória. O recomendado é ter 8 GB; com menos de 4 GB, pode não funcionar. O tamanho do disco não importa: ele é lido do original, e a memória guarda só o que muda. Um disco de 1 TB abre tão rápido quanto um de 100 GB. As mudanças podem ocupar até 70% da memória. Se não couberem, o LinIA recusa o plano e nada é gravado.
 - **Computador lento ou virtual:** a oficina pode levar vários minutos para abrir. Ela começa a abrir durante o login, e a espera dos testes aumenta conforme a velocidade medida.
 - **Processador sem virtualização**, ou com ela desligada na BIOS: funciona, mas fica muito lento.
@@ -58,7 +58,6 @@ A ferramenta oficial informa o endereço de login, e a interface o abre em outra
 - **Lista de boot da placa-mãe (UEFI):** a oficina não a altera. A IA apenas orienta.
 - **Teste de inicialização:** acontece em um computador virtual. Um defeito ligado à placa de vídeo ou a outro equipamento pode não aparecer.
 - **Processadores ARM e firewalls sem vídeo:** não atendidos.
-- **Proxmox com a raiz em ZFS:** ainda não é atendido. O Linux do LinIA não abre ZFS, e o FreeBSD não roda as ferramentas do Proxmox. A instalação padrão, em LVM, é atendida.
 - **Até cinco discos** por computador.
 - **Modelos gratuitos:** só são usados aqueles cujo provedor, segundo o OpenCode, não treina com os dados. A lista fica em `agente.py`. O limite de uso é baixo e, nos nossos testes, impediu o diagnóstico.
 
@@ -70,6 +69,9 @@ Tudo em máquina virtual, com um roteiro no papel da IA.
 |---|---|---|
 | Debian 13 instalado (BIOS) | Pacote pela metade, sem initramfs, `fstab` errado e GRUB vazio | Consertado com o `apt` do próprio sistema; o disco ligou sozinho; desfazer devolveu o original |
 | Proxmox VE 9.3 completo, sobre Debian 13, nos volumes do instalador (LVM-thin, BIOS) | Kernel sem initramfs, pacote do kernel pela metade e GRUB vazio | Consertado com as ferramentas do próprio Proxmox, com os discos das máquinas virtuais fechados; o disco ligou sozinho; desfazer devolveu o original |
+| Proxmox VE 9.3 completo com a raiz em ZFS (BIOS) | Kernel sem initramfs, pacote do kernel pela metade e partição de boot vazia | Consertado com o `proxmox-boot-tool`, com contêineres e discos de máquinas virtuais fechados; o disco ligou sozinho; desfazer devolveu o original |
+| Debian 13 em LUKS2 com LVM (BIOS) | Kernel sem initramfs e GRUB vazio | A senha errada foi recusada e a certa abriu o volume; `/home` separado continuou fechado; o disco pediu a senha e ligou sozinho; desfazer devolveu o original |
+| Volume BitLocker criado no Windows, com NTFS simulado | Arquivo a corrigir em `Windows` | Abriu com a chave de recuperação e com a senha; a mudança foi gravada sem deixar nada fora da criptografia; desfazer devolveu o original |
 | FreeBSD 15.2 instalado (ZFS) | Kernel apagado e `pkg.conf` corrompido | Kernel recuperado de um snapshot e pacotes instalados com o `pkg`; o disco ligou sozinho; desfazer devolveu o original |
 | UFS simulado, como um pfSense antigo | Energia cortada durante uma gravação | `fsck_ffs` corrigiu e o `config.xml` foi preservado; desfazer devolveu o original |
 | Windows simulado (EFI e NTFS) | Arquivo de boot vazio e atualização pendente | Arquivos corrigidos; desfazer devolveu o original |

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Com as pastas pessoais fechadas, esconde os volumes pessoais assim que o ZFS os abre.
+/usr/sbin/zfs "$@"
+codigo=$?
+udevadm settle --timeout=10
+/usr/local/lib/linia/ocultar.sh ocultar
+exit $codigo

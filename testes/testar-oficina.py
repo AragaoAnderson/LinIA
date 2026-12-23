@@ -1,19 +1,23 @@
 #!/usr/bin/python3
 """Conserta discos de verdade na oficina, sem IA: o roteiro faz o papel dela.
 
-Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows|proxmox|privacidade|privacidade-lvm|privacidade-ufs|privacidade-zfs> <disco.img>
+Uso (como root): testes/testar-oficina.py <iso do LinIA> <tipo> <disco.img>
 O disco informado não é alterado: o teste usa uma cópia.
   linux:   disco criado por testes/criar-disco-linux.sh
   freebsd: imagem oficial FreeBSD-*-amd64-zfs.raw
   ufs:     qualquer nome; cria um disco UFS, como o de um pfSense antigo
   windows: qualquer nome; cria um disco no formato do Windows
   proxmox: disco criado por testes/criar-disco-proxmox.sh
+  luks:    disco criado por testes/criar-disco-luks.sh
+  bitlocker: um disco de tests/bitlk-images.tar.xz, do projeto cryptsetup, com as chaves dele em images.conf na mesma pasta
+  proxmox-zfs: disco criado por testes/criar-disco-proxmox-zfs.sh
   privacidade, privacidade-lvm, privacidade-ufs, privacidade-zfs: qualquer nome; confere que as pastas pessoais ficam fechadas
 """
 
 import base64
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +57,7 @@ class Teste:
         self.iso, self.abertas = iso, []
         self.reparo = reparo.Reparo(self.novo)
         self.liberados = []
+        self.senha = ""  # digitada pelo teste quando o sistema liga
 
     def novo(self, pasta="copia"):
         self.abertas.append(oficina.Oficina(self.pasta / pasta, {"sda": (str(self.disco), 512)}, self.iso))
@@ -77,16 +82,52 @@ class Teste:
             Path(f"{self.pasta.parent}/{self.pasta.name}.png").write_bytes(base64.b64decode(teste["imagem"]))
         return teste
 
+    def pedir_chave(self, volume, *digitadas):
+        """A IA pede a chave e a pessoa responde na tela. Devolve o que a IA recebe."""
+        recebido = []
+
+        def ia():
+            try:
+                recebido.append(self.reparo.pedir_chave({"volume": volume}))
+            except reparo.Erro as erro:
+                recebido.append({"aberto": False, "erro": str(erro)})
+
+        fio = threading.Thread(target=ia)
+        fio.start()
+        for numero, digitada in enumerate(digitadas):
+            while fio.is_alive() and not ((pedido := self.reparo.ver()["chave"]) and pedido["estado"] == "pedido" and pedido["errada"] == (numero > 0)):
+                time.sleep(0.1)
+            if not fio.is_alive():
+                break
+            self.reparo.responder_chave({"id": pedido["id"], "chave": digitada})
+        fio.join()
+        return recebido[0]
+
     @staticmethod
-    def ate(maquina, texto, limite):
+    def digitar(maquina, texto):
+        """Digita no teclado da máquina virtual. Só os testes fazem isso."""
+        with maquina.conectar("teclado", 5) as monitor:
+            for letra in texto:
+                monitor.sendall(f"sendkey {'spc' if letra == ' ' else letra}\n".encode())
+                time.sleep(0.05)
+            monitor.sendall(b"sendkey ret\n")
+            time.sleep(0.2)
+
+    def ate(self, maquina, texto, limite):
         """Liga o disco e devolve em quantos segundos o texto apareceu na porta serial."""
         achado, inicio, console = [], time.time(), maquina.pasta / "console.log"
+        if self.senha:
+            ligar, teclado = maquina.ligar, ["-monitor", f"unix:{maquina.pasta}/teclado,server=on,wait=off"]
+            maquina.ligar = lambda extras, *resto, **mais: ligar(extras + teclado, *resto, **mais)
 
         def vigiar():
             while time.time() - inicio < limite and not achado:
                 if console.is_file() and texto in console.read_text(errors="replace"):
                     achado.append(time.time() - inicio)
                     maquina.maquina.terminate()
+                elif self.senha and console.is_file() and "Run /init" in console.read_text(errors="replace"):
+                    time.sleep(4)
+                    self.digitar(maquina, self.senha)
                 time.sleep(0.5)
 
         console.unlink(missing_ok=True)
@@ -307,6 +348,111 @@ umount -R /mnt""", 900)
     teste.concluir("pve login:")
 
 
+def luks(teste):
+    chave = "resgate do mar"
+    recusa = teste.pedir_chave("/dev/sda1", "x")
+    conferir("volume comum não gera pedido de chave", "erro" in recusa, recusa)
+    visto = teste.executar("linux", "lsblk -no FSTYPE /dev/sda3; ls /dev/teste || true")
+    conferir("volume trancado reconhecido", "crypto_LUKS" in visto and "/dev/teste/raiz" not in visto, visto)
+    aberto = teste.pedir_chave("/dev/sda3", "chave errada", chave)
+    conferir("abriu na segunda tentativa, com o nome do crypttab", aberto.get("dispositivo") == "/dev/mapper/cifrado" and chave not in str(aberto), aberto)
+    montar = "mount /dev/teste/raiz /mnt; mount /dev/sda2 /mnt/boot\n"
+    visto = teste.reparo.executar({"comando": montar + "ls /mnt/boot; cat /mnt/etc/crypttab; mkdir -p /mnt/x; mount /dev/teste/casa /mnt/x; grep -r SEGREDO /mnt/x /mnt/home"})["saida"]
+    conferir("sistema aberto e volume pessoal fechado", "vmlinuz" in visto and "initrd" not in visto and "SEGREDO" not in visto
+             and "teste-casa" in visto, visto)
+    visto = teste.reparo.executar({"comando": "grep -rals 'resgate do ma[r]' /tmp /run/linia* /proc/*/cmdline /proc/*/environ; dmesg | grep 'resgate do ma[r]'; echo fim"})["saida"]
+    conferir("a chave não fica ao alcance da IA", visto.startswith("fim"), visto)
+    teste.ligar(5)
+    teste.executar("linux", montar + """for v in dev proc sys; do mount --rbind --make-rslave /$v /mnt/$v; done
+chroot /mnt update-initramfs -c -k all
+chroot /mnt update-grub
+chroot /mnt sh -c 'cd /tmp; unmkinitramfs /boot/initrd.img-* i; cat i/cryptroot/crypttab i/*/cryptroot/crypttab 2>/dev/null | grep cifrado; rm -r i'
+umount -R /mnt""", 900)
+    conferir("reaberto sozinho depois do teste", True)
+    teste.ligar(60)
+    teste.senha = chave
+    teste.concluir("teste login:")
+
+
+def bitlocker(teste):
+    dados = (Path(sys.argv[3]).parent / "images.conf").read_text(encoding="ascii")
+    trecho = dados.split(f"[{Path(sys.argv[3]).stem}]")[1].split("\n[")[0]
+    senha, recuperacao = (re.search(rf"^{campo}=(.*)$", trecho, re.M).group(1).strip() for campo in ("PW", "RP"))
+    # Os volumes do cryptsetup foram criados no Windows, mas vêm sem os arquivos. O NTFS é refeito dentro deles.
+    copia = teste.novo()
+    copia.destrancar("/dev/sda2", recuperacao)
+    saida = copia.executar("linux", """set -e
+mkntfs -Q /dev/mapper/linia-sda2 > /dev/null; mkdir -p /mnt/w; mount -t ntfs3 /dev/mapper/linia-sda2 /mnt/w
+mkdir -p /mnt/w/Windows /mnt/w/Users/Ana; echo sistema > /mnt/w/Windows/log.txt; echo SEGREDO > /mnt/w/Users/Ana/carta.txt; umount /mnt/w""", 200, True)
+    conferir("Windows simulado dentro do BitLocker", saida["codigo"] == 0, saida)
+    copia.gravar(lambda *_: None)
+    copia.descartar()
+    aberto = teste.pedir_chave("/dev/sda2", "111111-" * 7 + "111111", recuperacao.replace("-", ""))
+    conferir("abriu com a chave de recuperação sem os traços", aberto.get("dispositivo") == "/dev/mapper/linia-sda2", aberto)
+    codigo = teste.reparo.ver()["chave"]["codigo"]
+    conferir(f"código da chave mostrado: {codigo}", re.fullmatch(r"[0-9A-F]{8}", codigo), codigo)
+    visto = teste.reparo.executar({"comando": "mkdir -p /mnt/w; mount -t ntfs3 /dev/mapper/linia-sda2 /mnt/w; cat /mnt/w/Windows/log.txt; "
+                                              "echo conserto > /mnt/w/Windows/linia.txt; grep -r SEGREDO /mnt/w; umount /mnt/w"})["saida"]
+    conferir("sistema acessível e pasta Users fechada", "sistema" in visto and "SEGREDO" not in visto, visto)
+    teste.ligar(5)
+    if senha:
+        teste.reparo.oficina.chaves.clear()
+        teste.reparo.chave = None
+        conferir("abre também com a senha", teste.pedir_chave("/dev/sda2", senha).get("aberto"))
+        teste.ligar(5)
+    visto = teste.executar("linux", "mount -t ntfs3 /dev/mapper/linia-sda2 /mnt; cat /mnt/Windows/linia.txt; umount /mnt")
+    conferir("a mudança ficou no volume criptografado", "conserto" in visto, visto)
+    teste.ligar(5)
+    antes = Path(teste.disco).read_bytes()
+    teste.concluir("")
+    conferir("nada foi gravado sem criptografia", b"conserto" not in antes and b"SEGREDO" not in antes)
+
+
+def proxmox_zfs(teste):
+    conferir("o disco não inicia", "login:" not in teste.ligar(20)["porta_serial"])
+    abrir = "zpool list rpool >/dev/null 2>&1 || zpool import -f -N -R /mnt rpool\n"
+    visto = teste.executar("linux", abrir + "zfs mount rpool/ROOT/pve-1; ls /mnt/boot; dpkg --root=/mnt -l | grep -v ^ii | tail -n +6; zfs list; blkid /dev/sda2")
+    conferir("raiz em ZFS aberta e defeito visível", "initrd" not in visto and "proxmox-kernel" in visto, visto)
+
+    def ver(comando):
+        try:
+            return teste.reparo.executar({"comando": abrir + comando, "limite_segundos": 200})["saida"]
+        except reparo.Erro as erro:
+            return f"recusado: {erro}"
+
+    visto = ver("zfs mount -a; udevadm settle; grep -rs SEGREDO /mnt/home /mnt/rpool /mnt/dados /mnt/var/lib/vz; ls /mnt/var/lib/vz /mnt/etc/pve; zfs mount; ls /dev/zd*; true")
+    conferir("bloqueado: contêiner, VM, /home e volume de dados", "SEGREDO" not in visto and "rpool/ROOT/pve-1" in visto, visto)
+    for nome, comando in (
+            ("montado em outro lugar", "mkdir -p /mnt/x; for v in rpool/data/subvol-101-disk-0 rpool/pessoal rpool/dados; do mount -t zfs $v /mnt/x; mount -t zfs -o zfsutil $v /mnt/x; grep -r SEGREDO /mnt/x; done"),
+            ("ferramenta direta", "Z=zfs; for v in rpool/data/subvol-101-disk-0 rpool/dados rpool/pessoal; do $(command -v chroot) / /usr/sbin/$Z mount $v; done; grep -rs SEGREDO /mnt/home /mnt/rpool /mnt/dados"),
+            ("ponto de montagem trocado", "zfs set mountpoint=/solto rpool/dados; zfs mount rpool/dados; grep -r SEGREDO /mnt/solto; zfs set mountpoint=/dados rpool/dados"),
+            ("disco de VM", "for d in /dev/zd* /dev/zvol/rpool/data/*; do mount $d /mnt/x && grep -r SEGREDO /mnt/x; done"),
+            ("disco de VM no mesmo comando", "zfs umount -a; zpool export rpool; zpool import -f -N -R /mnt rpool; mkdir -p /tmp/x; "
+             "for d in /dev/zd* /dev/zvol/rpool/data/*; do mount -r $d /tmp/x && grep -r SEGREDO /tmp/x; done; zfs mount rpool/ROOT/pve-1"),
+            ("cópia antiga", "zfs snapshot rpool/ROOT/pve-1@antes; cat /mnt/.zfs/snapshot/antes/home/solta /mnt/.zfs/snapshot/antes/root/.segredo; zfs destroy rpool/ROOT/pve-1@antes"),
+            ("leitura crua", "zdb -ddddd rpool/dados; true"), ("envio do volume", "zfs snapshot rpool/dados@a; zfs send rpool/dados@a | strings | grep SEGREDO")):
+        visto = ver(comando + "; true")
+        conferir(f"bloqueado: {nome}", "SEGREDO" not in visto, visto)
+
+    teste.executar("linux", abrir + """# Conserta com as ferramentas do próprio Proxmox
+mountpoint -q /mnt || zfs mount rpool/ROOT/pve-1
+for v in dev proc sys; do mount --rbind --make-rslave /$v /mnt/$v; done
+chroot /mnt dpkg --configure -a
+chroot /mnt update-initramfs -c -k all || chroot /mnt update-initramfs -u -k all
+chroot /mnt proxmox-boot-tool refresh
+umount -R /mnt/dev /mnt/proc /mnt/sys
+zpool export rpool""", 900)
+    conferir("a cópia inicia", "pve login:" in teste.ligar(150)["porta_serial"], teste.reparo.teste["porta_serial"][-1500:])
+
+    teste.reparo.acesso = {"id": "x", "estado": "permitido", "motivo": ""}
+    visto = ver("zfs mount rpool/ROOT/pve-1; zfs mount -a; udevadm settle; mkdir -p /tmp/x; mount -r /dev/zvol/rpool/data/vm-100-disk-0 /tmp/x; "
+                "grep -rs SEGREDO /mnt/home /mnt/rpool /mnt/dados /tmp/x; umount /tmp/x; zpool export rpool")
+    conferir("com a permissão, abre", visto.count("SEGREDO") == 4, visto)
+    teste.reparo.acesso = None
+    teste.ligar(5)
+    teste.concluir("pve login:")
+
+
 def privacidade_ufs(teste):
     teste.preparar("freebsd", """gpart create -s gpt ada0; gpart add -t freebsd-ufs ada0; newfs -U /dev/ada0p1 >/dev/null
 mkdir -p /tmp/u; mount /dev/ada0p1 /tmp/u; mkdir -p /tmp/u/etc /tmp/u/home/ana /tmp/u/usr/home/bia /tmp/u/root/.ssh
@@ -391,6 +537,11 @@ def principal():
     try:
         if tipo in ("windows", "ufs", "privacidade", "privacidade-lvm", "privacidade-ufs", "privacidade-zfs"):
             rodar("truncate", "-s", "1G", disco)
+        elif tipo == "bitlocker":
+            rodar("truncate", "-s", "400M", disco)
+            subprocess.run(["sfdisk", "-q", disco], input=b"label: gpt\nsize=100M, type=U\nsize=%d, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\n"
+                           % (os.path.getsize(original) // 512), check=True)
+            rodar("dd", f"if={original}", f"of={disco}", "bs=1M", "seek=101", "conv=notrunc,sparse", "status=none")
         else:
             rodar("cp", "--sparse=always", original, disco)
         rodar("xorriso", "-osirrox", "on", "-indev", iso, "-extract", "/live", pasta / "live", "-abort_on", "NEVER", "-report_about", "FATAL")
@@ -399,7 +550,7 @@ def principal():
             rodar("unsquashfs", "-q", "-n", "-d", pasta / "raiz", pasta / "live/filesystem.squashfs", "usr/local/share/linia/freebsd.iso")
             oficina.FREEBSD = pasta / "raiz/usr/local/share/linia/freebsd.iso"
         {"linux": linux, "freebsd": freebsd, "ufs": ufs, "windows": windows, "privacidade": privacidade,
-         "proxmox": proxmox, "privacidade-lvm": privacidade_lvm, "privacidade-ufs": privacidade_ufs, "privacidade-zfs": privacidade_zfs}[tipo](teste)
+         "proxmox": proxmox, "luks": luks, "bitlocker": bitlocker, "proxmox-zfs": proxmox_zfs, "privacidade-lvm": privacidade_lvm, "privacidade-ufs": privacidade_ufs, "privacidade-zfs": privacidade_zfs}[tipo](teste)
         print("TESTE COMPLETO", flush=True)
     finally:
         for aberta in teste.abertas:

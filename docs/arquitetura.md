@@ -26,7 +26,7 @@ A pessoa faz só três coisas: conecta à internet, entra na IA e pede para corr
 6. A pessoa escolhe **Corrigir** ou **Não corrigir**. Se não corrigir, nada é alterado. Se corrigir, o LinIA guarda o conteúdo original, grava a correção e confere.
 7. Se a gravação falhar, o LinIA devolve o conteúdo original. A pessoa também pode desfazer até desligar.
 
-A pessoa só responde ao que não dá para descobrir sozinho. No futuro, segredos como a chave do BitLocker serão pedidos em uma tela do LinIA e não chegarão à IA.
+A pessoa só responde ao que não dá para descobrir sozinho. Segredos como a chave do BitLocker são pedidos em uma tela do LinIA e não chegam à IA.
 
 ## Modelo de permissões
 
@@ -43,6 +43,5 @@ A IA fica separada do acesso direto aos discos ([decisão 0006](decisoes/0006-di
 
 | Tema | Pergunta | O que pesa na decisão |
 |---|---|---|
-| BitLocker | Como lidar com discos criptografados? | A chave de recuperação não deve ser enviada à IA |
 | Memória | Como atender computadores com pouca memória? | A cópia e a IA ficam na memória, porque nada é gravado no pendrive |
 | Uso sem internet | Incluir um modelo local? | Tamanho da ISO e memória dos PCs mais antigos |

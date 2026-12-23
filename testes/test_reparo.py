@@ -1,6 +1,7 @@
 """Testes do reparo, do canal e do agente, sem discos reais nem internet."""
 
 import importlib
+import json
 import os
 import pwd
 import shutil
@@ -105,6 +106,7 @@ class Copia(Temporario):
 class OficinaFalsa:
     def __init__(self):
         self.feitos, self.muda, self.falha, self.intacto = [], {}, "", True
+        self.chaves = {}
 
     def executar(self, ambiente, comando, limite, pessoais=False):
         self.pessoais = pessoais
@@ -321,6 +323,77 @@ class PastasPessoais(unittest.TestCase):
         reparo.atender_tela("novo", {})
         reparo.atender_ia("testar_inicio", {})
         self.assertFalse(self.pedir(lambda i: reparo.atender_tela("novo", {})))
+
+
+class ChaveDoDisco(unittest.TestCase):
+    BOA = "-".join(["123456"] * 8)
+
+    def setUp(self):
+        self.oficina = OficinaFalsa()
+        self.oficina.cifrado = lambda volume: {"tipo": "bitlocker", "bytes": "500000000000", "codigo": "8BC4A1F0"}
+        self.oficina.limpar = lambda: None
+        self.oficina.destrancar = self.destrancar
+        self.tentadas = []
+        self.reparo = reparo.Reparo(lambda: self.oficina)
+        troca = mock.patch.object(reparo, "REPARO", self.reparo)
+        troca.start()
+        self.addCleanup(troca.stop)
+
+    def destrancar(self, volume, chave):
+        self.tentadas.append(chave)
+        if chave != self.BOA:
+            return ""
+        self.oficina.chaves[volume] = chave
+        return "/dev/mapper/linia-sda3"
+
+    def pedir(self, *respostas):
+        recebido = []
+        ia = threading.Thread(target=lambda: recebido.append(reparo.atender_ia("pedir_chave", {"volume": "/dev/sda3"})))
+        ia.start()
+        for numero, resposta in enumerate(respostas):
+            for _ in range(300):
+                chave = reparo.atender_tela("ver", {})["chave"]
+                if chave and chave["estado"] == "pedido" and chave["errada"] == bool(numero):
+                    break
+                time.sleep(0.01)
+            self.assertEqual(chave["estado"], "pedido")
+            resposta(chave["id"])
+        ia.join(5)
+        return recebido[0]
+
+    @staticmethod
+    def digitar(texto):
+        return lambda i: reparo.atender_tela("responder_chave", {"id": i, "chave": texto})
+
+    def test_abre_e_a_ia_nao_ve_a_chave(self):
+        recebido = self.pedir(self.digitar("errada"), self.digitar(self.BOA.replace("-", " ")))
+        self.assertEqual((recebido["aberto"], recebido["dispositivo"]), (True, "/dev/mapper/linia-sda3"))
+        self.assertEqual(self.tentadas, ["errada", self.BOA])
+        self.oficina.executar = lambda *_: {"codigo": 0, "saida": f"x {self.BOA} y"}
+        visto = json.dumps([recebido, reparo.atender_tela("ver", {}), reparo.atender_ia("executar", {"comando": "dmsetup table"})])
+        self.assertNotIn(self.BOA, visto)
+        self.assertEqual(self.reparo.digitada, "")
+
+    def test_sem_a_chave_nao_insiste(self):
+        self.assertFalse(self.pedir(self.digitar(None))["aberto"])
+        self.assertFalse(reparo.atender_ia("pedir_chave", {"volume": "/dev/sda3"})["aberto"])
+        self.assertEqual(self.tentadas, [])
+
+    def test_cancelar_encerra_o_pedido(self):
+        self.assertFalse(self.pedir(lambda i: reparo.atender_tela("novo", {}))["aberto"])
+        self.assertIsNone(reparo.atender_tela("ver", {})["chave"])
+
+    def test_a_ia_nao_responde_nem_mexe_nas_chaves(self):
+        with self.assertRaises(reparo.Erro):
+            reparo.atender_ia("responder_chave", {"id": "x", "chave": "y"})
+        for volume in ("sda3", "/dev/../etc/shadow", "/dev/sda3; id", None):
+            with self.subTest(volume), self.assertRaises(reparo.Erro):
+                reparo.atender_ia("pedir_chave", {"volume": volume})
+        for texto in ("dmsetup table --showkeys", "cryptsetup luksDump --dump-volume-key /dev/sda3", "cryptsetup luksErase /dev/sda3",
+                      "cryptsetup -q reencrypt /dev/sda3", "systemd-cryptenroll --wipe-slot=all /dev/sda3"):
+            with self.subTest(texto), self.assertRaisesRegex(reparo.Erro, "criptografados"):
+                self.reparo.executar({"comando": texto})
+        self.reparo.executar({"comando": "cryptsetup luksDump /dev/sda3; cat /mnt/etc/crypttab"})
 
 
 class Canal(Temporario):

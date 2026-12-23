@@ -58,11 +58,10 @@ An AI with access to someone's disks can cause data loss. LinIA must therefore f
 - [x] Graphical interface and networking
 - [x] Workshop: the AI repairs a copy of the disks, with approval and undo, tested in a virtual machine
 - [x] Closed personal folders, with an on-screen permission request, tested in a virtual machine
-- [x] Proxmox VE on LVM, tested in a virtual machine
+- [x] Proxmox VE on LVM and ZFS, tested in a virtual machine
+- [x] BitLocker and LUKS disks: the key is typed on screen and never reaches the AI
 - [ ] Confirm sign-in and diagnosis with each AI
 - [ ] Test repairs on full Windows and pfSense installations
-- [ ] Support Proxmox with a ZFS root
-- [ ] Support encrypted disks (BitLocker and LUKS)
 - [ ] Tests on real computers, with Secure Boot
 - [ ] First public release
 

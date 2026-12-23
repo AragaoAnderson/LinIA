@@ -35,7 +35,7 @@
 O repositório tem só os scripts, sem nenhuma dessas ferramentas. O cuidado é com quem distribui uma ISO pronta:
 
 - **ISO para uso próprio** (`scripts/gerar-iso.sh`): inclui as quatro ferramentas.
-- **ISO para distribuir:** `IAS=livres scripts/gerar-iso.sh` inclui só Codex e OpenCode. As outras duas são baixadas quando a pessoa as escolhe.
+- **ISO para distribuir:** `IAS=livres ZFS=nao scripts/gerar-iso.sh` inclui só Codex e OpenCode. As outras duas são baixadas quando a pessoa as escolhe. O motivo de deixar o ZFS de fora está na [decisão 0008](0008-discos-criptografados-e-zfs.md).
 - **Claude Code:** a Anthropic permite a pré-instalação em produtos, desde que o responsável aceite os termos comerciais, o programa não seja modificado, todas as formas de login continuem disponíveis e cada pessoa use a própria conta.
 - **Antigravity:** falta uma autorização do Google para redistribuir.
 

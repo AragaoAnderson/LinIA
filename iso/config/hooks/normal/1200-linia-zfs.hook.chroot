@@ -1,0 +1,46 @@
+#!/bin/sh
+# Compila o ZFS para o kernel da ISO, para a oficina consertar sistemas com a raiz em ZFS,
+# como o Proxmox. As ferramentas de compilação saem no final. Para gerar sem ele: ZFS=nao.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+fonte=/etc/apt/sources.list.d/linia-zfs.sources
+cat > "$fonte" << 'FIM'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates trixie-backports
+Components: main contrib
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+FIM
+apt-get update
+nucleo=$(basename /lib/modules/*)
+apt-get install -y --no-install-recommends "linux-headers-$nucleo" dkms make gcc libc6-dev
+apt-get install -y --no-install-recommends -t trixie-backports zfs-dkms zfsutils-linux
+guarda=$(mktemp -d)
+cp /lib/modules/"$nucleo"/updates/dkms/zfs.ko* /lib/modules/"$nucleo"/updates/dkms/spl.ko* "$guarda"
+apt-mark manual zfsutils-linux > /dev/null
+apt-get purge -y --autoremove zfs-dkms dkms make gcc libc6-dev "linux-headers-$nucleo"
+mkdir -p "/lib/modules/$nucleo/updates/dkms"
+mv "$guarda"/* "/lib/modules/$nucleo/updates/dkms/"
+rmdir "$guarda"
+depmod "$nucleo"
+
+# O pendrive nunca usa o ZFS: abrir um conjunto grava nele. Só a oficina carrega o módulo.
+cat > /etc/modprobe.d/linia-zfs.conf << 'FIM'
+blacklist zfs
+install zfs /bin/false
+options zfs zfs_arc_max=268435456
+FIM
+for servico in zfs-import-cache zfs-import-scan zfs-import zfs-mount zfs-share zfs-volume-wait zfs-zed; do
+    systemctl mask "$servico.service"
+done
+rm "$fonte"
+apt-get update
+apt-get clean
+modinfo -k "$nucleo" -F version zfs

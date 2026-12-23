@@ -34,6 +34,9 @@ FERRAMENTAS = [
                "partições de dados), que ficam fechadas. Use só depois de verificar o sistema e concluir que ele está bom e "
                "que a causa só pode estar nelas. Espera a resposta. Se for não, conclua sem elas.", {
         "motivo": {"type": "string", "description": "O que você precisa olhar e por quê, em uma frase simples"}}, ["motivo"]),
+    ferramenta("pedir_chave", "Pede à pessoa, na tela, a chave de um volume com BitLocker ou LUKS e o abre na oficina. Você não "
+               "recebe a chave, só o dispositivo já aberto. Use logo que encontrar o sistema em um volume criptografado.", {
+        "volume": {"type": "string", "description": "O volume criptografado na oficina, como /dev/sda3"}}, ["volume"]),
     ferramenta("propor_plano", "Mostra à pessoa o que foi encontrado e o que foi corrigido na cópia. Se ela aceitar, o LinIA "
                "leva exatamente essas mudanças ao disco real. Use uma vez, no final. Se não conseguiu corrigir, envie "
                "'etapas' vazia e explique em 'orientacao'.", {

@@ -291,6 +291,14 @@ def acesso(pedido):
     return pedir(REPARO, "responder_acesso", {"id": pedido.get("id"), "permitir": pedido["permitir"]})
 
 
+def chave(pedido):
+    """Leva a chave do disco criptografado ao serviço de reparo. Ela não é guardada nem registrada."""
+    valor = pedido.get("chave")
+    if valor is not None and not isinstance(valor, str):
+        raise Erro("pedido_invalido")
+    return pedir(REPARO, "responder_chave", {"id": pedido.get("id"), "chave": valor})
+
+
 def imagem():
     return pedir(REPARO, "imagem")
 
@@ -303,7 +311,7 @@ LEITURAS = {"/api/imagem": imagem, "/api/estado": estado, "/api/redes": redes, "
 ACOES = {
     "/api/conectar": conectar, "/api/idioma": idioma, "/api/energia": energia, "/api/escolher": escolher,
     "/api/entrar": entrar, "/api/diagnosticar": diagnosticar, "/api/parar": parar, "/api/decidir": decidir, "/api/desfazer": desfazer,
-    "/api/acesso": acesso}
+    "/api/acesso": acesso, "/api/chave": chave}
 
 
 def dono(cliente, porta):

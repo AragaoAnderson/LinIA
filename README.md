@@ -48,11 +48,10 @@ Uma IA com acesso aos discos de alguém pode causar perda de dados. Por isso, o 
 - [x] Interface gráfica e rede
 - [x] Oficina: a IA conserta uma cópia dos discos, com aprovação e desfazer, testada em máquina virtual
 - [x] Pastas pessoais fechadas, com pedido de permissão na tela, testadas em máquina virtual
-- [x] Proxmox VE em LVM, testado em máquina virtual
+- [x] Proxmox VE em LVM e em ZFS, testado em máquina virtual
+- [x] Discos com BitLocker e LUKS: a chave é digitada na tela e não chega à IA
 - [ ] Confirmar o login e o diagnóstico com cada IA
 - [ ] Testar reparos em instalações completas de Windows e pfSense
-- [ ] Atender Proxmox com a raiz em ZFS
-- [ ] Atender discos criptografados (BitLocker e LUKS)
 - [ ] Testes em computadores reais, com Secure Boot
 - [ ] Primeira versão pública
 

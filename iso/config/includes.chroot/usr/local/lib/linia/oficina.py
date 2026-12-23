@@ -23,6 +23,7 @@ MAX_DISCOS = 5
 OVMF_CODIGO = "/usr/share/OVMF/OVMF_CODE_4M.fd"
 OVMF_VARIAVEIS = "/usr/share/OVMF/OVMF_VARS_4M.fd"
 FREEBSD = Path("/usr/local/share/linia/freebsd.iso")
+MEMORIA_LUKS = 2560  # MB da oficina quando o volume exige muita memória para abrir
 RESERVA = 64 << 20  # espaço livre mínimo na memória da cópia
 ATENDENTE = Path(__file__).resolve().parent / "atendente.sh"
 INICIO = "/usr/local/lib/linia/atendente.sh"
@@ -67,6 +68,10 @@ class Oficina:
         self.intacto = True  # se os discos reais estão como antes
         self.fator = 1 if acelerada() else 8
         self.cheia = False   # a memória acabou, e a cópia pode ter ficado incompleta
+        self.fixos = {}      # nome de cada volume criptografado que não muda quando a oficina religa
+        self.chaves = {}     # volumes criptografados que a pessoa abriu, reabertos a cada vez que a oficina liga
+        self.memoria = 1280
+        self.limpa = False   # se nada da IA rodou desde que a oficina ligou
         self.lentidao = 1  # medida ao abrir a oficina; aumenta a espera dos testes
         self.pasta.mkdir(parents=True, exist_ok=True)
         self.telas = self.pasta / "telas"
@@ -194,7 +199,7 @@ class Oficina:
                        "-device", "ide-cd,drive=midia,bus=ide.5,bootindex=0"]
         extras += ["-nic", rede]
         inicio = time.monotonic()
-        self.ligar(extras, 1280)
+        self.ligar(extras, self.memoria)
         self.canal = self.conectar("atendente", 20)
         # Um computador lento, ou virtual, pode levar vários minutos. Desistir cedo impede o reparo.
         fim = time.monotonic() + 1200
@@ -203,9 +208,11 @@ class Oficina:
             if linha is None:
                 self.matar()
                 raise Erro("a oficina demorou demais para abrir")
-        self.ambiente = ambiente
+        self.ambiente, self.limpa = ambiente, True
         if ambiente == "linux":
             self.lentidao = min(6, max(1, (time.monotonic() - inicio) / 15))
+            for volume, chave in self.chaves.items():
+                self.comandar(f"# linia: abrir\n{volume}\n{chave}", 180)
         ver = ("lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,SERIAL -e 7,11,2" if ambiente == "linux"
                else "gpart show -p; geom disk list | grep -E 'Geom name|ident'; zpool import")
         return self.comandar(ver, 60)["saida"]
@@ -240,6 +247,7 @@ class Oficina:
 
     def executar(self, ambiente, comando, limite, pessoais=False):
         discos = self.abrir(ambiente)
+        self.limpa = False
         # O atendente da oficina lê esta linha antes de rodar o comando.
         comando = f"# pastas pessoais: {'abertas' if pessoais else 'fechadas'}\n{comando}"
         try:
@@ -251,6 +259,42 @@ class Oficina:
         if discos:
             saida["discos_na_oficina"] = discos
         return saida
+
+    def cifrado(self, volume):
+        """Tipo, tamanho e código da chave de um volume com BitLocker ou LUKS."""
+        self.abrir("linux")
+        visto = self.comandar(f"# linia: ver\n{volume}\n", 60)
+        if visto["codigo"]:
+            raise Erro(f"{volume} não é um volume com BitLocker ou LUKS nesta oficina")
+        dados = dict(linha.split("=", 1) for linha in visto["saida"].splitlines() if "=" in linha)
+        self.fixos[volume] = dados.get("fixo", volume)
+        if int(dados.get("exige", 0)) > 600000 and self.memoria < MEMORIA_LUKS:
+            self.memoria, self.limpa = MEMORIA_LUKS, False
+        return dados
+
+    def limpar(self):
+        """A chave só entra em uma oficina recém-ligada: um comando da IA pode ter ficado rodando."""
+        if not self.limpa or self.ambiente != "linux":
+            self.desligar()
+        self.abrir("linux")
+
+    def destrancar(self, volume, chave):
+        """Abre o volume e devolve o caminho dele aberto, ou "" se a chave estiver errada."""
+        self.limpar()
+        volume = self.fixos.get(volume, volume)
+        pedido = f"# linia: abrir\n{volume}\n{chave}"
+        feito = self.comandar(pedido, 180)
+        if feito["codigo"] == 3 and self.memoria < MEMORIA_LUKS:
+            self.memoria, self.limpa = MEMORIA_LUKS, False
+            self.limpar()
+            feito = self.comandar(pedido, 180)
+        if feito["codigo"] == 2:
+            return ""
+        if feito["codigo"]:
+            raise Erro("falta memória neste computador para abrir o volume" if feito["codigo"] == 3
+                       else f"o volume não abriu: {feito['saida'][-300:]}")
+        self.chaves[volume] = chave
+        return feito["saida"].split()[-1]
 
     def conferir_espaco(self):
         """A memória guarda só o que muda. Se ela acabar, as mudanças não servem mais."""
@@ -265,8 +309,11 @@ class Oficina:
         if self.canal and self.maquina and self.maquina.poll() is None:
             try:
                 self.enviar("S", "S", 90)
-                time.sleep(0.5)
-            except (Erro, OSError):
+                # O QEMU guarda na memória onde está cada mudança e só anota na camada ao fechar.
+                # Encerrar à força aqui perderia as últimas, em sistemas que não mandam guardar, como o NTFS.
+                self.maquina.terminate()
+                self.maquina.wait(30)
+            except (Erro, OSError, subprocess.TimeoutExpired):
                 pass
         self.matar()
 

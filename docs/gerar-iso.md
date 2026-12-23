@@ -20,6 +20,8 @@ scripts/gerar-iso.sh
 
 A ISO inclui as ferramentas oficiais das quatro IAs, baixadas na geração. Duas delas não têm licença livre. **Para distribuir a ISO, use `IAS=livres`** e veja a [decisão 0002](decisoes/0002-login-e-agentes.md).
 
+A geração compila o módulo ZFS, o que leva de 15 a 40 minutos. Para gerar sem ele, use `ZFS=nao`.
+
 Para testar mais rápido, use `NIVEL=3 scripts/gerar-iso.sh`. A ISO fica um pouco maior.
 
 O resultado fica em `dist/`, junto com o arquivo de verificação SHA-256. A versão vem do arquivo `VERSAO`.
@@ -61,13 +63,18 @@ testes/testar-oficina.py dist/linia-*.iso ufs -
 testes/testar-oficina.py dist/linia-*.iso windows -
 testes/criar-disco-proxmox.sh /tmp/proxmox.img
 testes/testar-oficina.py dist/linia-*.iso proxmox /tmp/proxmox.img
+testes/criar-disco-proxmox-zfs.py dist/linia-*.iso /tmp/proxmox.img /tmp/proxmox-zfs.img
+testes/testar-oficina.py dist/linia-*.iso proxmox-zfs /tmp/proxmox-zfs.img
+testes/criar-disco-luks.sh /tmp/luks.img
+testes/testar-oficina.py dist/linia-*.iso luks /tmp/luks.img
+testes/testar-oficina.py dist/linia-*.iso bitlocker bitlk-images/bitlk-aes-xts-128.img
 testes/testar-oficina.py dist/linia-*.iso privacidade -
 testes/testar-oficina.py dist/linia-*.iso privacidade-lvm -
 testes/testar-oficina.py dist/linia-*.iso privacidade-ufs -
 testes/testar-oficina.py dist/linia-*.iso privacidade-zfs -
 ```
 
-Cada um estraga o disco, confere o defeito, conserta a cópia, testa, grava, liga o disco consertado e desfaz. Os de UFS e Windows usam discos simulados, sem o sistema instalado. Os de privacidade conferem que as pastas pessoais ficam fechadas e só abrem com a permissão.
+Cada um estraga o disco, confere o defeito, conserta a cópia, testa, grava, liga o disco consertado e desfaz. Os de UFS e Windows usam discos simulados, sem o sistema instalado. Para o Proxmox em ZFS, o primeiro disco precisa ter o sistema completo: `PACOTES="proxmox-ve postfix open-iscsi chrony" testes/criar-disco-proxmox.sh`. As imagens do BitLocker são as do [cryptsetup](https://gitlab.com/cryptsetup/cryptsetup/-/blob/v2.7.5/tests/bitlk-images.tar.xz), criadas no Windows. Os de privacidade conferem que as pastas pessoais ficam fechadas e só abrem com a permissão.
 
 Para conferir, dentro da própria ISO, que a IA não alcança o disco real:
 

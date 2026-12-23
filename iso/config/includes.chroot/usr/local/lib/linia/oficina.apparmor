@@ -2,7 +2,7 @@
 # as pastas pessoais. Só saem do caminho com o consentimento da pessoa, na tela.
 abi <abi/3.0>,
 
-@{ONDE}={,*/,*/*/,*/*/*/}
+@{ONDE}={,*/,*/*/,*/*/*/,**/.zfs/snapshot/*/}
 
 profile linia-oficina flags=(attach_disconnected,mediate_deleted) {
     capability,
@@ -10,7 +10,18 @@ profile linia-oficina flags=(attach_disconnected,mediate_deleted) {
     unix,
     dbus,
     signal,
-    mount,
+    # Todos os formatos, menos ZFS, cujos volumes não têm um dispositivo para esconder.
+    # Dele, só o sistema: o que está em ROOT ou BOOT, ou vai para uma pasta do sistema.
+    mount fstype={,[^z]*},
+    # Mudar de lugar, repetir e isolar montagens não informa o formato. O comando mount atual
+    # também termina assim ao abrir um disco.
+    mount options in (move),
+    mount options in (bind, rbind),
+    mount options in (make-shared, make-rshared, make-private, make-rprivate, make-slave, make-rslave, make-unbindable, make-runbindable),
+    mount fstype=zfs **/{ROOT,BOOT}/** -> /**,
+    mount fstype=zfs -> /**/{usr,var,opt,etc,boot,srv}/{,**},
+    deny mount fstype=zfs **/{home,Users,USERDATA}{,/**} -> /**,
+    deny mount fstype=zfs **/{subvol,basevol}-[0-9]*{,/**} -> /**,
     remount,
     umount,
     pivot_root,
@@ -32,6 +43,7 @@ profile linia-oficina flags=(attach_disconnected,mediate_deleted) {
     # Discos e cópias de segurança de máquinas virtuais e contêineres (Proxmox e libvirt).
     deny /@{ONDE}var/lib/vz/{images,private,dump}/** mrwklx,
     deny /@{ONDE}var/lib/libvirt/images/** mrwklx,
+    deny /@{ONDE}{subvol,basevol}-[0-9]*/** mrwklx,
 
     # Nem renomear a pasta, o que a tiraria do alcance das regras acima.
     deny /@{ONDE}{home,@home,Users,USERS}/ wl,

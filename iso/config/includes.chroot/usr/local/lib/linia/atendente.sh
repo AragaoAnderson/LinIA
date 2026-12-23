@@ -21,13 +21,7 @@ case "$(uname -s)" in
         for disco in $(lsblk -nrpo NAME -e 7,11); do
             blockdev --setrw "$disco" 2>/dev/null
         done
-        # RAID e LVM são ligados aqui para que os volumes pessoais já estejam fechados no
-        # primeiro comando. O RAID só passa a gravar se algo for alterado.
-        modprobe md_mod 2>/dev/null
-        echo 1 > /sys/module/md_mod/parameters/start_ro
-        timeout 60 mdadm --assemble --scan --config=/dev/null > /dev/null 2>&1
-        timeout 90 vgchange -ay > /dev/null 2>&1
-        udevadm settle --timeout=20
+        /usr/local/lib/linia/ocultar.sh ligar
         ip link set lo up
         ip addr add 10.0.2.15/24 dev eth0 && ip link set eth0 up && ip route add default via 10.0.2.2
         modprobe virtio_console 2>/dev/null
@@ -161,7 +155,12 @@ while read -r tipo a b c <&3; do
             # A primeira linha vem do LinIA, nunca da IA, e diz se a pessoa permitiu.
             read -r acesso < /tmp/w/comando
             : > /tmp/w/saida
-            if [ "$acesso" = "# pastas pessoais: abertas" ]; then
+            if [ "${acesso#\# linia: }" != "$acesso" ]; then
+                # Pedido do próprio LinIA, com a chave de um volume criptografado.
+                /usr/local/lib/linia/cifra.sh "${acesso#\# linia: }" < /tmp/w/comando > /tmp/w/saida 2>&1 3>&- 4>&-
+                codigo=$?
+                rm -f /tmp/w/comando
+            elif [ "$acesso" = "# pastas pessoais: abertas" ]; then
                 if [ "$(uname -s)" = Linux ]; then /usr/local/lib/linia/ocultar.sh mostrar; else /tmp/w/bin/descobrir; fi
                 timeout -k 5 "$b" sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
                 codigo=$?

@@ -117,6 +117,11 @@ const idiomas = {
     gratis: ['Antes de usar grátis', 'Os modelos gratuitos têm limite de uso e podem ficar indisponíveis.', 'O que for analisado pode ser usado para melhorar o serviço.', 'Se este computador tem informações confidenciais, prefira entrar com uma conta.', 'Entendi, continuar'],
     pedir: ['O que está acontecendo?', 'Conte do seu jeito, ou deixe em branco. O LinIA descobre qual é o sistema e procura o defeito.', 'Ex.: atualizei ontem e hoje não liga mais', ['Parou depois de atualizar', 'Tela preta ou azul', 'Fica reiniciando', 'Está muito lento'], 'Descobrir o que está errado'],
     examinar: ['Procurando o problema', 'A IA trabalha em uma cópia do seu disco. O computador não é alterado nesta etapa, que pode demorar bastante.', ['Verificando a saúde dos discos', 'Abrindo uma cópia de trabalho', 'Investigando e corrigindo na cópia', 'Testando se o sistema liga', 'Preparando a explicação']],
+    chave: {
+      titulo: 'Este disco precisa de uma chave', bitlocker: 'O Windows está protegido pelo BitLocker. Digite a chave de recuperação, com 48 números, ou a senha do disco.', luks: 'O Linux está em um disco criptografado. Digite a mesma senha que o computador pede ao ligar.',
+      onde: 'Para achar a chave, abra <b>aka.ms/myrecoverykey</b> no celular e entre com a conta Microsoft usada no computador. Em computador de empresa ou escola, peça ao suporte.', codigo: 'Procure a chave cujo código começa com', disco: 'Disco',
+      campos: { bitlocker: 'Chave de recuperação ou senha', luks: 'Senha do disco' }, errada: 'A chave não abriu o disco. Confira e tente de novo.', numeros: 'números digitados de 48', grupo: 'Confira o grupo de números',
+      sigilo: 'A chave não é enviada à IA nem gravada no pendrive. Ela fica só na memória, durante esta análise.', abrir: 'Abrir o disco', pular: 'Não tenho a chave', abrindo: 'Abrindo o disco' },
     acesso: ['Posso olhar as pastas pessoais?', 'Até agora elas ficaram fechadas. O sistema já foi verificado, e a IA acha que a causa pode estar nelas.', 'Motivo:', 'Se você permitir, a IA poderá ler arquivos dessas pastas nesta análise, e o que ela ler será enviado ao provedor da IA. Nada muda no computador sem a sua confirmação.', 'Não permitir', 'Permitir nesta análise', 'As pastas pessoais ficaram fechadas nesta análise.', 'As pastas pessoais foram abertas com a sua permissão.'],
     resultado: ['Sistema', 'Risco', 'O que foi corrigido na cópia:', 'Corrigir', 'Não corrigir', 'Ver detalhes técnicos'],
     corrigir: ['Corrigindo', 'Não desligue o computador nem retire o pendrive.'],
@@ -149,6 +154,11 @@ const idiomas = {
     gratis: ['Before you use it for free', 'Free models have usage limits and may become unavailable.', 'What is analyzed may be used to improve the service.', 'If this computer holds confidential information, sign in with an account instead.', 'I understand, continue'],
     pedir: ["What's going on?", 'Describe it your way, or leave it blank. LinIA identifies the system and looks for the fault.', "E.g. I updated yesterday and now it won't start", ['Stopped after an update', 'Black or blue screen', 'Keeps restarting', 'Very slow'], 'Find out what is wrong'],
     examinar: ['Looking for the problem', 'The AI works on a copy of your disk. The computer is not changed at this stage, which can take a long time.', ['Checking disk health', 'Opening a working copy', 'Investigating and fixing the copy', 'Testing whether the system starts', 'Preparing the explanation']],
+    chave: {
+      titulo: 'This disk needs a key', bitlocker: 'Windows is protected by BitLocker. Enter the 48-digit recovery key, or the disk password.', luks: 'Linux is on an encrypted disk. Enter the same password the computer asks for when it starts.',
+      onde: 'To find the key, open <b>aka.ms/myrecoverykey</b> on your phone and sign in with the Microsoft account used on this computer. For a work or school computer, ask your IT support.', codigo: 'Look for the key whose ID starts with', disco: 'Disk',
+      campos: { bitlocker: 'Recovery key or password', luks: 'Disk password' }, errada: 'The key did not open the disk. Check it and try again.', numeros: 'digits entered out of 48', grupo: 'Check the group of digits number',
+      sigilo: 'The key is not sent to the AI or saved on the USB stick. It stays in memory only, during this analysis.', abrir: 'Open the disk', pular: 'I don’t have the key', abrindo: 'Opening the disk' },
     acesso: ['May I look in the personal folders?', 'They have been closed until now. The system has been checked, and the AI thinks the cause may be in them.', 'Reason:', 'If you allow it, the AI can read files in these folders during this analysis, and what it reads is sent to the AI provider. Nothing changes on the computer without your confirmation.', "Don't allow", 'Allow for this analysis', 'Personal folders stayed closed during this analysis.', 'Personal folders were opened with your permission.'],
     resultado: ['System', 'Risk', 'What was fixed in the copy:', 'Fix it', "Don't fix", 'Show technical details'],
     corrigir: ['Fixing', 'Do not turn off the computer or remove the USB drive.'],
@@ -181,6 +191,11 @@ const idiomas = {
     gratis: ['Antes de usarlo gratis', 'Los modelos gratuitos tienen límite de uso y pueden dejar de estar disponibles.', 'Lo que se analice puede usarse para mejorar el servicio.', 'Si este equipo tiene información confidencial, es mejor entrar con una cuenta.', 'Entendido, continuar'],
     pedir: ['¿Qué está pasando?', 'Cuéntalo a tu manera o déjalo en blanco. LinIA identifica el sistema y busca el fallo.', 'Ej.: ayer actualicé y hoy ya no enciende', ['Falló tras actualizar', 'Pantalla negra o azul', 'Se reinicia sin parar', 'Va muy lento'], 'Descubrir qué está mal'],
     examinar: ['Buscando el problema', 'La IA trabaja en una copia de tu disco. El equipo no cambia en esta etapa, que puede tardar bastante.', ['Comprobando el estado de los discos', 'Abriendo una copia de trabajo', 'Investigando y corrigiendo en la copia', 'Probando si el sistema arranca', 'Preparando la explicación']],
+    chave: {
+      titulo: 'Este disco necesita una clave', bitlocker: 'Windows está protegido con BitLocker. Escribe la clave de recuperación, de 48 números, o la contraseña del disco.', luks: 'Linux está en un disco cifrado. Escribe la misma contraseña que el equipo pide al encender.',
+      onde: 'Para encontrar la clave, abre <b>aka.ms/myrecoverykey</b> en el móvil y entra con la cuenta de Microsoft usada en este equipo. Si es de una empresa o escuela, pídela al soporte.', codigo: 'Busca la clave cuyo identificador empieza por', disco: 'Disco',
+      campos: { bitlocker: 'Clave de recuperación o contraseña', luks: 'Contraseña del disco' }, errada: 'La clave no abrió el disco. Revísala e inténtalo de nuevo.', numeros: 'números escritos de 48', grupo: 'Revisa el grupo de números',
+      sigilo: 'La clave no se envía a la IA ni se guarda en la memoria USB. Solo queda en la memoria del equipo durante este análisis.', abrir: 'Abrir el disco', pular: 'No tengo la clave', abrindo: 'Abriendo el disco' },
     acesso: ['¿Puedo mirar las carpetas personales?', 'Hasta ahora han estado cerradas. El sistema ya se revisó y la IA cree que la causa puede estar en ellas.', 'Motivo:', 'Si lo permites, la IA podrá leer archivos de esas carpetas en este análisis, y lo que lea se enviará al proveedor de la IA. Nada cambia en el equipo sin tu confirmación.', 'No permitir', 'Permitir en este análisis', 'Las carpetas personales permanecieron cerradas en este análisis.', 'Las carpetas personales se abrieron con tu permiso.'],
     resultado: ['Sistema', 'Riesgo', 'Lo que se corrigió en la copia:', 'Corregir', 'No corregir', 'Ver detalles técnicos'],
     corrigir: ['Corrigiendo', 'No apagues el equipo ni retires la memoria USB.'],
@@ -224,7 +239,7 @@ const exemplos = {
 const programas = ['Claude Code', 'Codex', 'Antigravity', 'OpenCode'];
 const redes = ['Casa_5G', 'Loja', 'Celular'];
 
-let t = idiomas['pt-BR'], caso = 'Windows', ia = 0, conectado = false, situacao = 'intacto', relogio, vez = 0, plano = null, acesso = null;
+let t = idiomas['pt-BR'], caso = 'Windows', ia = 0, conectado = false, situacao = 'intacto', relogio, vez = 0, plano = null, acesso = null, chave = null;
 const codigos = ['claude', 'chatgpt', 'gemini', 'opencode'];
 
 function rodape() {
@@ -403,7 +418,7 @@ const telas = {
   },
   async examinar(relato) {
     if (!real) return etapas(...t.examinar, () => { plano = exemplo(); telas.resultado(); });
-    acesso = null;
+    acesso = chave = null;
     telas.exame(() => enviar('diagnosticar', { relato, idioma: document.documentElement.lang }));
   },
   async exame(comecar) {
@@ -421,8 +436,10 @@ const telas = {
       const longe = Math.max(0, ...r.passos.map(x => ordem.indexOf(x)));
       marcar(ordem.map((m, i) => i < longe ? 'feito' : i === longe ? 'agora' : ''));
       acesso = r.acesso;
+      chave = r.chave;
       if (r.plano) { plano = r.plano; telas.resultado(); }
       else if (acesso && acesso.estado === 'pedido' && e.fase === 'diagnosticando') telas.consentir();
+      else if (chave && chave.estado === 'pedido' && e.fase === 'diagnosticando') telas.chave();
       else if (e.fase === 'erro') telas.falha(e.erro, e.detalhe);
       else if (e.fase !== 'diagnosticando') telas.falha('sem_plano', '');
       else return false;
@@ -436,6 +453,29 @@ const telas = {
       <div class="acoes"><button class="forte grande" id="nao" data-foco>${nao}</button><button class="grande" id="sim">${sim}</button></div>`);
     const responder = async permitir => { if (await enviar('acesso', { id: acesso.id, permitir })) telas.exame(); };
     ao('#nao', () => responder(false)); ao('#sim', () => responder(true));
+  },
+  // A chave vai direto ao serviço de reparo. A IA só fica sabendo se o disco abriu.
+  chave() {
+    const c = t.chave, bl = chave.tipo === 'bitlocker', nome = `${c.disco}: ${esc(chave.volume.replace('/dev/', ''))}, ${chave.gb} GB`;
+    mostrar('exame', `<h1>${c.titulo}</h1><p>${c[chave.tipo]}</p>
+      ${bl ? `<p>${c.onde}</p>` : ''}${chave.codigo ? `<p>${c.codigo} <b>${esc(chave.codigo)}</b>.</p>` : ''}
+      <form id="f"><label for="segredo">${c.campos[chave.tipo]}</label>
+      <input id="segredo" type="${bl ? 'text' : 'password'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="situacao" data-foco>
+      ${bl ? '' : `<label class="marca"><input id="ver" type="checkbox"> ${t.rede.mostrar}</label>`}
+      <p id="situacao" role="status">${chave.errada ? `<b>${c.errada}</b>` : ''}</p>
+      <p class="suave">${nome}. ${c.sigilo}</p>
+      <div class="acoes"><button class="forte grande" id="ok">${c.abrir}</button><button type="button" class="grande" id="pular-chave">${c.pular}</button></div></form>`);
+    const campo = $('#segredo');
+    if (bl) campo.oninput = () => {
+      const numeros = campo.value.replace(/[\s-]/g, '');
+      // Cada grupo de seis números é múltiplo de 11. Isso aponta um erro de digitação na hora.
+      const errado = (numeros.match(/\d{6}/g) || []).findIndex(g => g % 11);
+      $('#situacao').textContent = !/^\d{12,48}$/.test(numeros) ? '' : errado < 0 ? `${numeros.length} ${c.numeros}` : `${c.grupo} ${errado + 1}`;
+    };
+    else $('#ver').onchange = e => { campo.type = e.target.checked ? 'text' : 'password'; };
+    const responder = async valor => { if (await enviar('chave', { id: chave.id, chave: valor })) telas.exame(); };
+    $('#f').onsubmit = e => { e.preventDefault(); if (campo.value) { $('#situacao').textContent = c.abrindo; responder(campo.value); } else campo.focus(); };
+    ao('#pular-chave', () => responder(null));
   },
   // Os textos são da IA. O teste, o tamanho da mudança e a gravação são do LinIA.
   resultado() {

@@ -30,12 +30,17 @@ ESPERA_DA_PESSOA = 1800
 # montar a pasta com outro nome, ler arquivos direto do disco e, no FreeBSD, montar sem passar pela proteção.
 PESSOAIS = re.compile(
     r"\bmount\b[^\n;|&]*(?:home|users)\b|\b(?:ntfscat|ntfsls|ntfsundelete|debugfs|xfs_db|photorec|btrfs\s+restore)\b"
-    r"|(?:nocase|ignore_case)\b", re.I)
+    r"|(?:nocase|ignore_case)\b|\bzdb\b|\bzfs\s+send\b", re.I)
 PESSOAIS_FREEBSD = re.compile(
     r"(?<![\w.-])(?:/[\w.-]+)*/(?:home|root/\.)|\b(?:zdb|fsdb|mount_\w+)\b|/s?bin/(?:u?mount|zfs|zpool|bectl)\b|/rescue/|/tmp/w\b", re.I)
 FECHADAS = ("as pastas pessoais estão fechadas. Investigue o sistema sem elas. Se o sistema estiver bom e a causa só puder "
             "estar nelas, use pedir_acesso_pessoal")
+# Vale sempre, mesmo com as pastas abertas: a IA não lê nem troca as chaves dos discos.
+CHAVES = re.compile(
+    r"--showkeys|--dump-(?:volume|master)-key|\bluks(?:AddKey|RemoveKey|ChangeKey|ConvertKey|KillSlot|Erase|Format)\b"
+    r"|\bcryptsetup\b[^\n;|&]*\b(?:erase|reencrypt|token|convert)\b|\bsystemd-cryptenroll\b|\bkeyctl\b|/proc/keys\b", re.I)
 SEGREDOS = (
+    (re.compile(r"\b(?:\d{6}-){7}\d{6}\b"), "[chave removida]"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S), "[chave removida]"),
     (re.compile(r"\$(?:y|6|5|1|2[abxy]?|gy|7)\$[^\s:<\"']+"), "[senha removida]"),
     (re.compile(r"(?i)<([\w-]*(?:password|passwd|secret|hash|psk|pre-shared-key|privatekey|prv|token|apikey)[\w-]*)>[^<]+<"),
@@ -120,6 +125,8 @@ class Reparo:
         self.passos = []
         self.adiantada = False          # aberta antes da análise e ainda sem uso
         self.acesso = None              # pedido para abrir as pastas pessoais
+        self.chave = None               # pedido da chave de um volume criptografado
+        self.digitada = ""              # chave que a pessoa acabou de digitar
         self.resposta = threading.Condition(self.trava)
         self.teste = None               # último teste, se nada mudou depois dele
 
@@ -175,6 +182,8 @@ class Reparo:
             raise Erro("'comando' deve ser um texto com até 60 mil caracteres")
         if not isinstance(limite, int) or not 1 <= limite <= MAX_COMANDO:
             raise Erro(f"'limite_segundos' deve ficar entre 1 e {MAX_COMANDO}")
+        if CHAVES.search(texto):
+            raise Erro("as senhas e chaves de discos criptografados não podem ser lidas nem trocadas. Para abrir um volume, use pedir_chave")
         ambiente, abertas = dados.get("ambiente", "linux"), self.permitido()
         if not abertas and (PESSOAIS.search(texto) or ambiente == "freebsd" and PESSOAIS_FREEBSD.search(texto)):
             raise Erro(FECHADAS + (". No FreeBSD, chame mount, umount, zfs, zpool e bectl sem o caminho, e use mount -t em vez de "
@@ -182,6 +191,9 @@ class Reparo:
         oficina = self.aberta()
         self.teste = None
         saida = oficina.executar(ambiente, texto, limite, abertas)
+        for chave in oficina.chaves.values():
+            if len(chave) >= 6:  # uma senha curta apagaria trechos comuns da saída
+                saida["saida"] = saida["saida"].replace(chave, "[chave removida]")
         saida["saida"] = limpar(saida["saida"])
         return saida
 
@@ -208,6 +220,56 @@ class Reparo:
             if pedido["estado"] == "permitido":
                 return {"permitido": True, "aviso": "Abra só o que for necessário para este defeito."}
         return {"permitido": False, "aviso": "A pessoa não permitiu. Não insista. Conclua com o que já sabe."}
+
+    def pedir_chave(self, dados):
+        """Pede à pessoa, na tela, a chave de um volume criptografado e o abre. A IA não recebe a chave."""
+        volume = dados.get("volume")
+        if not isinstance(volume, str) or not re.fullmatch(r"/dev/[\w./+-]{1,120}", volume) or ".." in volume:
+            raise Erro("'volume' deve ser um dispositivo, como /dev/sda3")
+        negado = {"aberto": False, "aviso": "A pessoa não tem a chave ou preferiu não abrir. Não insista. Conclua com o que já sabe "
+                  "e explique em orientacao que o volume precisa da chave."}
+        with self.trava:
+            if self.chave and self.chave["estado"] in ("pedido", "abrindo"):
+                raise Erro("já há um pedido de chave na tela")
+            if self.chave and self.chave["volume"] == volume and self.chave["estado"] == "recusado":
+                return negado
+        with self.uso:
+            visto = self.aberta().cifrado(volume)
+        pedido = {"id": uuid.uuid4().hex, "estado": "pedido", "volume": volume, "tipo": visto["tipo"],
+                  "gb": round(int(visto["bytes"]) / 1e9, 1), "codigo": visto.get("codigo", ""), "errada": False}
+        with self.trava:
+            self.chave = pedido
+        try:
+            with self.uso:  # religa enquanto a pessoa digita, para o volume abrir logo
+                if pedido["estado"] != "recusado":
+                    self.aberta().limpar()
+        except Erro as falha:
+            print("oficina: não religou para receber a chave:", falha, flush=True)
+        while True:
+            with self.resposta:
+                self.resposta.wait_for(lambda: pedido["estado"] != "pedido", ESPERA_DA_PESSOA)
+                if pedido["estado"] != "abrindo":
+                    pedido["estado"] = "recusado"
+                    return negado
+                digitada, self.digitada = self.digitada, ""
+            try:
+                with self.uso:
+                    if pedido["estado"] != "abrindo":  # a pessoa cancelou enquanto a oficina estava ocupada
+                        return negado
+                    self.teste = None
+                    aberto = self.aberta().destrancar(volume, digitada)
+            except Erro:
+                with self.trava:
+                    pedido["estado"] = "falhou"
+                raise
+            with self.trava:
+                if pedido["estado"] != "abrindo":  # a pessoa cancelou enquanto abria
+                    return negado
+                pedido.update(estado="aberto" if aberto else "pedido", errada=not aberto)
+            if aberto:
+                return {"aberto": True, "dispositivo": aberto,
+                        "aviso": "Ele é reaberto sozinho sempre que a oficina liga. O LVM dentro dele já está ativo. "
+                                 "A oficina foi religada: monte de novo o que precisar."}
 
     def testar_inicio(self, dados):
         segundos = dados.get("segundos", 60)
@@ -253,13 +315,31 @@ class Reparo:
             plano = dict(self.atual) if self.atual else None
             if plano:
                 plano["imagem"] = bool(plano["imagem"])
-            return {"passos": list(self.passos), "plano": plano, "acesso": dict(self.acesso) if self.acesso else None}
+            return {"passos": list(self.passos), "plano": plano, "acesso": dict(self.acesso) if self.acesso else None,
+                    "chave": dict(self.chave) if self.chave else None}
 
     def responder_acesso(self, dados):
         with self.resposta:
             if not self.acesso or self.acesso["id"] != dados.get("id") or self.acesso["estado"] != "pedido":
                 raise Erro("este pedido não está mais disponível")
             self.acesso["estado"] = "permitido" if dados.get("permitir") is True else "recusado"
+            self.resposta.notify_all()
+        return {}
+
+    def responder_chave(self, dados):
+        """Recebe a chave digitada na tela. Sem chave, a pessoa preferiu não abrir."""
+        chave = dados.get("chave")
+        if chave is not None and (not isinstance(chave, str) or not 0 < len(chave) <= 512 or re.search(r"[\r\n\0]", chave)):
+            raise Erro("chave_invalida")
+        with self.resposta:
+            if not self.chave or self.chave["id"] != dados.get("id") or self.chave["estado"] != "pedido":
+                raise Erro("este pedido não está mais disponível")
+            if chave and self.chave["tipo"] == "bitlocker":
+                numeros = re.sub(r"[\s-]", "", chave)
+                if re.fullmatch(r"\d{48}", numeros):
+                    chave = "-".join(numeros[i:i + 6] for i in range(0, 48, 6))
+            self.digitada = chave or ""
+            self.chave["estado"] = "abrindo" if chave else "recusado"
             self.resposta.notify_all()
         return {}
 
@@ -275,10 +355,13 @@ class Reparo:
                 raise Erro("o disco ficou incompleto. Use Desfazer antes de começar outra análise")
             if self.acesso and self.acesso["estado"] == "pedido":
                 self.acesso["estado"] = "recusado"
-                self.resposta.notify_all()
+            if self.chave and self.chave["estado"] in ("pedido", "abrindo"):
+                self.chave["estado"] = "recusado"
+            self.digitada = ""
+            self.resposta.notify_all()
         if self.adiantada:
             with self.trava:
-                self.acesso, self.passos = None, []
+                self.acesso, self.chave, self.passos = None, None, []
             return {}
         if self.oficina:
             self.oficina.matar()  # interrompe um comando que ainda esteja rodando
@@ -287,7 +370,7 @@ class Reparo:
                 self.oficina.descartar()
             self.oficina = self.teste = None
             with self.trava:
-                self.atual, self.acesso, self.passos = None, None, []
+                self.atual, self.acesso, self.chave, self.passos = None, None, None, []
         return {}
 
     def mudar(self, dados, antes, depois):
@@ -324,8 +407,8 @@ class Reparo:
 
 
 REPARO = Reparo()
-DA_IA = ("inventario", "executar", "testar_inicio", "pedir_acesso_pessoal", "propor_plano")
-DA_TELA = ("ver", "imagem", "novo", "confirmar", "desfazer", "responder_acesso", "preparar")
+DA_IA = ("inventario", "executar", "testar_inicio", "pedir_acesso_pessoal", "pedir_chave", "propor_plano")
+DA_TELA = ("ver", "imagem", "novo", "confirmar", "desfazer", "responder_acesso", "responder_chave", "preparar")
 
 
 def atender_ia(metodo, dados):
@@ -335,7 +418,7 @@ def atender_ia(metodo, dados):
         if metodo not in REPARO.passos:
             REPARO.passos.append(metodo)
     print("IA:", metodo, json.dumps(dados, ensure_ascii=False)[:4000], flush=True)
-    if metodo in ("inventario", "pedir_acesso_pessoal"):  # não usam a oficina, então não esperam por ela
+    if metodo in ("inventario", "pedir_acesso_pessoal", "pedir_chave"):  # não prendem a oficina enquanto esperam a pessoa
         return getattr(REPARO, metodo)(dados)
     with REPARO.uso:
         return getattr(REPARO, metodo)(dados)
