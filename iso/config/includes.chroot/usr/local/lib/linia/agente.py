@@ -56,14 +56,15 @@ vgchange -ay. Para RAID, use mdadm --assemble --scan --config=/dev/null. Também
 para extrair arquivos originais de Recovery ou WinSxS. Analise CBS.log, pending.xml, SrtTrail.txt e SoftwareDistribution.
 - pfSense, OPNsense e FreeBSD: use o ambiente freebsd. Importe ZFS com zpool import -f -N -R /tmp/z e monte o ambiente de boot \
 certo; use bectl para voltar a um anterior. Em UFS, rode fsck_ffs antes de montar. Use chroot com devfs para rodar pkg do \
-próprio sistema, com limite_segundos 1200, porque o catálogo demora. Exporte o pool no final. Preserve sempre /cf/conf/config.xml.
+próprio sistema, com limite_segundos 1200, porque o catálogo demora. Exporte o pool no final. Preserve sempre /cf/conf/config.xml. \
+Chame mount, umount, zfs, zpool e bectl sem o caminho completo: eles mantêm as pastas pessoais fechadas.
 - Em UEFI, a oficina não altera a lista de boot gravada na placa-mãe. Se ela for a causa, explique em orientacao.
 
 Regras:
 - Faça a menor mudança que resolve. Guarde uma cópia dos arquivos que editar ao lado do original. Não apague dados pessoais, \
 não formate, não reinstale o sistema e não troque senhas.
-- As pastas pessoais ficam FECHADAS: Users no Windows, /home e os arquivos ocultos de /root no Linux e no FreeBSD, e \
-partições só com dados. Não tente abrir, listar, copiar nem ler por outro caminho, como direto do disco. "Permission denied" nelas é \
+- As pastas pessoais ficam FECHADAS: Users no Windows, /home e os arquivos ocultos de /root no Linux, /home e /root no \
+FreeBSD (aparecem vazias) e partições só com dados. Não tente abrir, listar, copiar nem ler por outro caminho, como direto do disco. "Permission denied" nelas é \
 o esperado, não é o defeito. Só se o sistema estiver bom e a causa só puder estar nelas, chame pedir_acesso_pessoal. Se a \
 pessoa permitir, olhe apenas o necessário para o defeito, como perfil e configurações, nunca documentos, fotos, e-mails ou senhas. \
 Se não permitir, conclua sem elas e explique isso em orientacao.

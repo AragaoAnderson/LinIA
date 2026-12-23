@@ -26,12 +26,13 @@ USUARIO = "linia-oficina"
 MAX_COMANDO = 1200
 MEMORIA_DA_COPIA = "70%"
 ESPERA_DA_PESSOA = 1800
-# O kernel da oficina bloqueia as pastas pessoais. Isto recusa antes os caminhos que ele
-# não reconhece: montar a pasta com outro nome, ler arquivos direto do disco e, no FreeBSD, /home.
+# A oficina bloqueia as pastas pessoais. Isto recusa antes os caminhos que ela não reconhece:
+# montar a pasta com outro nome, ler arquivos direto do disco e, no FreeBSD, montar sem passar pela proteção.
 PESSOAIS = re.compile(
     r"\bmount\b[^\n;|&]*(?:home|users)\b|\b(?:ntfscat|ntfsls|ntfsundelete|debugfs|xfs_db|photorec|btrfs\s+restore)\b"
     r"|(?:nocase|ignore_case)\b", re.I)
-PESSOAIS_FREEBSD = re.compile(r"(?<![\w.-])(?:/[\w.-]+)*/(?:home|root/\.)|\bzdb\b", re.I)
+PESSOAIS_FREEBSD = re.compile(
+    r"(?<![\w.-])(?:/[\w.-]+)*/(?:home|root/\.)|\b(?:zdb|fsdb|mount_\w+)\b|/s?bin/(?:u?mount|zfs|zpool|bectl)\b|/rescue/|/tmp/w\b", re.I)
 FECHADAS = ("as pastas pessoais estão fechadas. Investigue o sistema sem elas. Se o sistema estiver bom e a causa só puder "
             "estar nelas, use pedir_acesso_pessoal")
 SEGREDOS = (
@@ -176,7 +177,8 @@ class Reparo:
             raise Erro(f"'limite_segundos' deve ficar entre 1 e {MAX_COMANDO}")
         ambiente, abertas = dados.get("ambiente", "linux"), self.permitido()
         if not abertas and (PESSOAIS.search(texto) or ambiente == "freebsd" and PESSOAIS_FREEBSD.search(texto)):
-            raise Erro(FECHADAS)
+            raise Erro(FECHADAS + (". No FreeBSD, chame mount, umount, zfs, zpool e bectl sem o caminho, e use mount -t em vez de "
+                                   "mount_msdosfs e parecidos" if ambiente == "freebsd" else ""))
         oficina = self.aberta()
         self.teste = None
         saida = oficina.executar(ambiente, texto, limite, abertas)

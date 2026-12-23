@@ -11,7 +11,7 @@ O que a IA lê vai para o provedor escolhido. Quem usa o LinIA precisa ter certe
 
 1. **Durante o diagnóstico, as pastas pessoais ficam fechadas:**
    - `Users` e `Documents and Settings`, no Windows;
-   - `/home` e os arquivos ocultos de `/root`, no Linux e no FreeBSD;
+   - `/home` e os arquivos ocultos de `/root`, no Linux. No FreeBSD, `/home` e toda a pasta `/root`;
    - partições que só têm dados, como um `/home` separado ou um disco `D:`.
 2. A IA investiga primeiro o sistema. Ela só pode pedir acesso **depois de testar a inicialização**.
 3. Se a suspeita cair nas pastas pessoais, o LinIA mostra o motivo e pergunta. A opção em destaque é **Não permitir**. Ficar 30 minutos sem responder vale como não.
@@ -24,7 +24,7 @@ O que a IA lê vai para o provedor escolhido. Quem usa o LinIA precisa ter certe
 |---|---|
 | Linux e Windows | Os comandos da IA rodam sob regras do AppArmor, aplicadas pelo kernel da oficina. Ler, listar ou alterar o que está nessas pastas é negado, mesmo para o administrador |
 | Partições só de dados | São retiradas da oficina antes do primeiro comando |
-| FreeBSD | O módulo `mac_bsdextended` nega ao administrador os arquivos dos usuários comuns |
+| FreeBSD e pfSense | Os comandos que montam discos cobrem `home`, `usr/home`, `root` e partições só de dados com uma pasta vazia, logo depois de montar |
 | Todos | O serviço de reparo recusa comandos conhecidos para contornar o bloqueio, como montar `/home` com outro nome ou usar `debugfs` e `ntfscat` |
 
 Se a proteção não puder ser ligada, nenhum comando da IA é executado.
@@ -33,6 +33,7 @@ A resposta da pessoa vai da tela para o serviço de reparo. A IA não tem acesso
 
 ## O que isto não garante
 
+- **No FreeBSD, a proteção é mais simples.** O kernel dele não oferece uma regra que valha para o administrador: o módulo `mac_bsdextended` foi testado e não barrou a leitura. A cobertura das pastas evita leituras no uso normal, mas uma IA que ignorasse as instruções teria mais formas de contorná-la, como as cópias antigas em `.zfs/snapshot`.
 - **O nome da pasta de cada usuário aparece**, como `Users\Ana`. O conteúdo, não.
 - **Leitura direta do disco:** a oficina precisa do disco inteiro para consertar partições e o boot. Uma IA que ignorasse as instruções e lesse os blocos do disco, sem passar pelos arquivos, não seria barrada pelo kernel. Os comandos ficam registrados.
 - **Dados pessoais fora dessas pastas**, como um banco de dados em `/var` ou uma pasta criada em `C:\`, não são reconhecidos.

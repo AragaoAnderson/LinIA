@@ -46,9 +46,60 @@ if [ "$(uname -s)" = Linux ]; then
     mount -t securityfs securityfs /sys/kernel/security 2>/dev/null
     apparmor_parser --replace --skip-cache /usr/local/lib/linia/oficina.apparmor && PROTEGIDO=sim
 else
-    # Nega ao administrador os arquivos dos usuários comuns.
-    kldload mac_bsdextended 2>/dev/null
-    ugidfw add subject uid root object uid 1000:65533 mode n > /dev/null && PROTEGIDO=sim
+    # O FreeBSD não tem regras que valham para o administrador. Aqui, os comandos que
+    # montam discos cobrem as pastas pessoais com uma pasta vazia logo depois de montar.
+    mkdir -p /tmp/w/bin
+    cat > /tmp/w/bin/mount << 'FIM'
+#!/bin/sh
+capas=/tmp/w/capas
+cobrir() {
+    mount=/sbin/mount
+    $mount -p | while read -r origem ponto tipo _; do
+        case "$tipo" in ufs | zfs | msdosfs) ;; *) continue ;; esac
+        [ "$ponto" != / ] || continue
+        alvos="$ponto/home $ponto/usr/home $ponto/root"
+        case "$ponto/" in */home/*) alvos=$ponto ;; esac
+        case "$origem/" in */home/*) alvos=$ponto ;; esac
+        if [ "$tipo" != zfs ] && so_dados "$ponto"; then alvos=$ponto; fi
+        for alvo in $alvos; do
+            [ -d "$alvo" ] && [ ! -L "$alvo" ] || continue
+            $mount -t tmpfs -o ro,size=4096 tmpfs "$alvo" && echo "$alvo" >> $capas
+        done
+    done
+}
+so_dados() {
+    achou=1
+    for caminho in "$1"/* "$1"/.[!.]*; do
+        [ -e "$caminho" ] || continue
+        case "${caminho##*/}" in
+            .snap | .sujournal | lost+found) ;;
+            bin | sbin | etc | usr | var | lib | libexec | boot | cf | conf | rescue | root | [Ee][Ff][Ii] | COPYRIGHT) return 1 ;;
+            *) achou=0 ;;
+        esac
+    done
+    return $achou
+}
+descobrir() {
+    [ -s $capas ] || return 0
+    tail -r $capas | while read -r alvo; do /sbin/umount -f "$alvo"; done
+    : > $capas
+}
+nome=${0##*/}
+case "$nome" in cobrir | descobrir) $nome; exit 0 ;; esac
+# Sem argumentos, só lista: não mexe nas capas.
+[ $# -gt 0 ] || exec "/sbin/$nome"
+descobrir
+"/sbin/$nome" "$@"
+codigo=$?
+cobrir
+exit $codigo
+FIM
+    chmod 755 /tmp/w/bin/mount
+    for nome in umount zfs zpool bectl cobrir descobrir; do ln -f /tmp/w/bin/mount /tmp/w/bin/$nome; done
+    mkdir -p /tmp/w/prova
+    if mount -t tmpfs -o ro,size=4096 tmpfs /tmp/w/prova; then
+        umount /tmp/w/prova && PROTEGIDO=sim
+    fi
 fi
 
 # Uma partição que só tem dados (/home separado, disco D:) sai da oficina.
@@ -153,7 +204,7 @@ while read -r tipo a b c <&3; do
             read -r acesso < /tmp/w/comando
             : > /tmp/w/saida
             if [ "$acesso" = "# pastas pessoais: abertas" ]; then
-                if [ "$(uname -s)" = Linux ]; then mostrar_dados; else ugidfw remove 0 2>/dev/null; fi
+                if [ "$(uname -s)" = Linux ]; then mostrar_dados; else /tmp/w/bin/descobrir; fi
                 timeout -k 5 "$b" sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
                 codigo=$?
             elif [ -z "$PROTEGIDO" ]; then
@@ -165,7 +216,8 @@ while read -r tipo a b c <&3; do
                 codigo=$?
                 [ -z "$OCULTAS" ] || echo "[Partições só com dados pessoais, fechadas:$(for i in $OCULTAS; do printf ' %s' "${i%|*}"; done)]" >> /tmp/w/saida
             else
-                timeout -k 5 "$b" sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
+                /tmp/w/bin/cobrir
+                PATH="/tmp/w/bin:$PATH" timeout -k 5 "$b" sh /tmp/w/comando < /dev/null > /tmp/w/saida 2>&1 3>&- 4>&-
                 codigo=$?
             fi
             sync

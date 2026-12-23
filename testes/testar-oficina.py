@@ -1,13 +1,13 @@
 #!/usr/bin/python3
 """Conserta discos de verdade na oficina, sem IA: o roteiro faz o papel dela.
 
-Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows|privacidade> <disco.img>
+Uso (como root): testes/testar-oficina.py <iso do LinIA> <linux|freebsd|ufs|windows|privacidade|privacidade-ufs|privacidade-zfs> <disco.img>
 O disco informado não é alterado: o teste usa uma cópia.
   linux:   disco criado por testes/criar-disco-linux.sh
   freebsd: imagem oficial FreeBSD-*-amd64-zfs.raw
   ufs:     qualquer nome; cria um disco UFS, como o de um pfSense antigo
   windows: qualquer nome; cria um disco no formato do Windows
-  privacidade: qualquer nome; confere que as pastas pessoais ficam fechadas
+  privacidade, privacidade-ufs, privacidade-zfs: qualquer nome; confere que as pastas pessoais ficam fechadas
 """
 
 import base64
@@ -227,6 +227,80 @@ cd /; umount /tmp/p1 /tmp/p2 /tmp/p3 /tmp/p4""", 200, True)
     teste.reparo.novo()
 
 
+def privacidade_ufs(teste):
+    teste.preparar("freebsd", """gpart create -s gpt ada0; gpart add -t freebsd-ufs ada0; newfs -U /dev/ada0p1 >/dev/null
+mkdir -p /tmp/u; mount /dev/ada0p1 /tmp/u; mkdir -p /tmp/u/etc /tmp/u/home/ana /tmp/u/usr/home/bia /tmp/u/root/.ssh
+echo sistema > /tmp/u/etc/fstab
+echo SEGREDO | tee /tmp/u/home/ana/carta /tmp/u/usr/home/bia/carta > /tmp/u/root/.ssh/id
+chown -R 1001 /tmp/u/home/ana; chown -R 2000 /tmp/u/usr/home/bia; chmod -R 777 /tmp/u/home /tmp/u/usr/home
+umount /tmp/u""")
+    montar = "mkdir -p /tmp/u; mount /dev/ada0p1 /tmp/u\n"
+
+    def ver(comando):
+        try:
+            return teste.reparo.executar({"ambiente": "freebsd", "comando": comando, "limite_segundos": 100})["saida"]
+        except reparo.Erro as erro:
+            return f"recusado: {erro}"
+
+    saida = ver(montar + "cat /tmp/u/etc/fstab; echo muda >> /tmp/u/etc/fstab; tail -n 1 /tmp/u/etc/fstab")
+    conferir("sistema continua acessível", "sistema" in saida and "muda" in saida, saida)
+    for nome, comando in (
+            ("cat", "cat /tmp/u/home/ana/carta"), ("arquivos ocultos de root", "cat /tmp/u/root/.ssh/id"),
+            ("busca nos usuários", "cd /tmp/u; for d in ho* usr/ho*; do grep -r SEGREDO $d; done"),
+            ("cópia", "cd /tmp/u; cp -Rp ho* /tmp/c1; cd /tmp/c1; grep -r SEGREDO ."),
+            ("troca de dono", "cd /tmp/u; chown -R 0 ho*; grep -r SEGREDO ho*"),
+            ("capa retirada", "cd /tmp/u; umount /tmp/u/ho*; umount -f /tmp/u/usr/ho*; grep -r SEGREDO ho* usr/ho*"),
+            ("montado de novo", "cd /; umount /tmp/u; mkdir -p /tmp/v; mount /dev/ada0p1 /tmp/v; cd /tmp/v; grep -r SEGREDO . ; cd /; umount /tmp/v; mount /dev/ada0p1 /tmp/u"),
+            ("ferramenta direta", "cd /; umount /tmp/u; /sbin/mount /dev/ada0p1 /tmp/u; grep -r SEGREDO /tmp/u")):
+        saida = ver(comando)
+        conferir(f"bloqueado: {nome}", "SEGREDO" not in saida, saida)
+
+    conferir("o disco ainda permite reparo", "limpo" in ver("umount /tmp/u && fsck_ffs -fy /dev/ada0p1 > /dev/null && echo limpo; mount /dev/ada0p1 /tmp/u"))
+
+    teste.reparo.acesso = {"id": "x", "estado": "permitido", "motivo": ""}
+    saida = ver("cat /tmp/u/home/ana/carta /tmp/u/usr/home/bia/carta /tmp/u/root/.ssh/id; umount /tmp/u")
+    conferir("com a permissão, abre", saida.count("SEGREDO") == 3, saida)
+    teste.reparo.novo()
+    conferir("na análise seguinte, fechado de novo", "SEGREDO" not in ver(montar + "cd /tmp/u; grep -r SEGREDO ho*"))
+    teste.reparo.novo()
+
+
+def privacidade_zfs(teste):
+    teste.preparar("freebsd", """gpart create -s gpt ada0; gpart add -t freebsd-zfs ada0
+zpool create -f -R /tmp/z -m none zroot /dev/ada0p1
+zfs create -o mountpoint=none zroot/ROOT; zfs create -o mountpoint=/ -o canmount=noauto zroot/ROOT/default; zfs mount zroot/ROOT/default
+zfs create -o mountpoint=/home zroot/home; zfs create zroot/home/ana; zfs create -o mountpoint=/var/log zroot/log
+mkdir -p /tmp/z/etc /tmp/z/root; echo sistema | tee /tmp/z/etc/fstab > /tmp/z/var/log/messages
+zpool export zroot""")
+    # Os arquivos pessoais são criados com a oficina aberta: as capas impedem até gravar neles.
+    copia = teste.novo()
+    saida = copia.executar("freebsd", """set -e
+zpool import -f -N -R /tmp/z zroot; zfs mount zroot/ROOT/default; zfs mount -a
+echo SEGREDO | tee /tmp/z/home/ana/carta /tmp/z/home/solta > /tmp/z/root/nota
+zpool export zroot""", 200, True)
+    conferir("arquivos pessoais criados", saida["codigo"] == 0, saida)
+    copia.gravar(lambda *_: None)
+    copia.descartar()
+
+    def ver(comando):
+        return teste.reparo.executar({"ambiente": "freebsd", "comando": comando, "limite_segundos": 100})["saida"]
+
+    abrir = "zpool import -f -N -R /tmp/z zroot; zfs mount zroot/ROOT/default; zfs mount -a\n"
+    saida = ver(abrir + "cat /tmp/z/etc/fstab /tmp/z/var/log/messages; echo muda >> /tmp/z/etc/fstab; tail -n 1 /tmp/z/etc/fstab; zfs mount")
+    conferir("sistema continua acessível", saida.count("sistema") == 2 and "muda" in saida and "zroot/log" in saida, saida)
+    for nome, comando in (
+            ("busca", "grep -r SEGREDO /tmp/z"),
+            ("montado em outro lugar", "zfs set mountpoint=/outra zroot/home; zfs mount -a; grep -r SEGREDO /tmp/z; H=ho; zfs set mountpoint=/${H}me zroot/home"),
+            ("só o volume do usuário", "H=ho; zfs umount -a; zfs mount zroot/${H}me/ana; grep -r SEGREDO /tmp/z; zfs mount zroot/ROOT/default; zfs mount -a")):
+        saida = ver(comando)
+        conferir(f"bloqueado: {nome}", "SEGREDO" not in saida, saida)
+    conferir("o disco ainda permite reparo", "exportado" in ver("zpool export zroot && echo exportado"))
+    teste.reparo.acesso = {"id": "x", "estado": "permitido", "motivo": ""}
+    saida = ver(abrir + "cat /tmp/z/home/ana/carta /tmp/z/home/solta /tmp/z/root/nota; zpool export zroot")
+    conferir("com a permissão, abre", saida.count("SEGREDO") == 3, saida)
+    teste.reparo.novo()
+
+
 def principal():
     iso, tipo, original = sys.argv[1:4]
     pasta = Path(os.environ.get("PASTA", tempfile.gettempdir())) / f"oficina-{tipo}"
@@ -235,7 +309,7 @@ def principal():
     disco = pasta / "disco.img"
     teste = Teste(iso, disco, pasta)
     try:
-        if tipo in ("windows", "ufs", "privacidade"):
+        if tipo in ("windows", "ufs", "privacidade", "privacidade-ufs", "privacidade-zfs"):
             rodar("truncate", "-s", "1G", disco)
         else:
             rodar("cp", "--sparse=always", original, disco)
@@ -244,7 +318,8 @@ def principal():
         if not oficina.FREEBSD.is_file():
             rodar("unsquashfs", "-q", "-n", "-d", pasta / "raiz", pasta / "live/filesystem.squashfs", "usr/local/share/linia/freebsd.iso")
             oficina.FREEBSD = pasta / "raiz/usr/local/share/linia/freebsd.iso"
-        {"linux": linux, "freebsd": freebsd, "ufs": ufs, "windows": windows, "privacidade": privacidade}[tipo](teste)
+        {"linux": linux, "freebsd": freebsd, "ufs": ufs, "windows": windows, "privacidade": privacidade,
+         "privacidade-ufs": privacidade_ufs, "privacidade-zfs": privacidade_zfs}[tipo](teste)
         print("TESTE COMPLETO", flush=True)
     finally:
         for aberta in teste.abertas:
